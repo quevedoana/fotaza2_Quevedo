@@ -1,8 +1,8 @@
+
 doctype html
 html(lang="es")
 
   head
-
     meta(charset="UTF-8")
     meta(name="viewport", content="width=device-width, initial-scale=1.0")
 
@@ -13,8 +13,7 @@ html(lang="es")
   body.bg-zinc-900
 
     header
-
-      nav.flex.items-center.gap-6.bg-black.text-gray-400.h-14.px-4
+      nav.flex.flex-wrap.items-center.gap-4.bg-black.text-gray-400.min-h-14.px-4.py-2
 
         a.no-underline.text-white.font-bold.text-lg(
           href="/"
@@ -37,11 +36,16 @@ html(lang="es")
             class="hover:text-white"
           ) Mi Perfil
 
+          if currentUser.role === "moderator"
+            a.text-amber-400.no-underline.font-semibold(
+              href="/moderacion"
+              class="hover:text-amber-300"
+            ) Moderación
+
         form.flex.items-center.px-3.py-1.rounded-lg.bg-gray-800.ml-auto(
           action="/search"
           method="GET"
         )
-
           input.bg-transparent.border-0.text-white.outline-none(
             type="search"
             name="q"
@@ -58,6 +62,30 @@ html(lang="es")
             class="hover:bg-rose-700"
           ) Cerrar sesión
 
+          a.relative.flex.items-center.justify-center.w-10.h-10.rounded-full.text-gray-300.no-underline(
+            href="/notificaciones"
+            aria-label="Notificaciones"
+            title="Notificaciones"
+            class="hover:bg-gray-800 hover:text-white"
+          )
+            svg(
+              xmlns="http://www.w3.org/2000/svg"
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            )
+              path(d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9")
+              path(d="M10 21h4")
+
+            if noLeidas > 0
+              span.absolute.-top-1.-right-1.flex.items-center.justify-center.min-w-5.h-5.px-1.rounded-full.bg-red-600.text-white.text-xs.font-bold.border-2.border-black
+                | #{noLeidas > 99 ? "99+" : noLeidas}
+
         else
 
           a.bg-indigo-600.text-white.rounded-md.px-3.py-1.text-sm.no-underline(
@@ -71,7 +99,6 @@ html(lang="es")
           ) Registrarse
 
     main
-
       block content
 
     block scripts

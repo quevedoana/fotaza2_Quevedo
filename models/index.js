@@ -10,12 +10,13 @@ import Photo from "./Photo.js";
 import Rating from "./Rating.js";
 import Tag from "./Tag.js";
 import Report from "./Report.js";
+import Notification from "./Notification.js";
 
-// Un usuario tiene muchas publicaciones
+// USUARIOS Y PUBLICACIONES
 User.hasMany(Post, { foreignKey: "idUser", as: "Posts" });
 Post.belongsTo(User, { foreignKey: "idUser", as: "Author" });
 
-// Una publicación tiene muchas etiquetas
+// PUBLICACIONES Y ETIQUETAS
 Post.belongsToMany(Tag, {
   through: "PostTags",
   foreignKey: "idPost",
@@ -30,27 +31,25 @@ Tag.belongsToMany(Post, {
   as: "Posts",
 });
 
-// Una publicación tiene muchas fotos
+// PUBLICACIONES Y FOTOS
 Post.hasMany(Photo, { foreignKey: "idPost", as: "Photos" });
 Photo.belongsTo(Post, { foreignKey: "idPost", as: "Post" });
 
-// Una foto tiene muchos comentarios
+// FOTOS Y COMENTARIOS
 Photo.hasMany(Comment, { foreignKey: "idPhoto", as: "Comments" });
 Comment.belongsTo(Photo, { foreignKey: "idPhoto", as: "Photo" });
 
-// Un usuario escribe muchos comentarios
 User.hasMany(Comment, { foreignKey: "idUser", as: "Comments" });
 Comment.belongsTo(User, { foreignKey: "idUser", as: "Author" });
 
-// Una foto tiene muchas valoraciones
+// FOTOS Y VALORACIONES
 Photo.hasMany(Rating, { foreignKey: "idPhoto", as: "Ratings" });
 Rating.belongsTo(Photo, { foreignKey: "idPhoto", as: "Photo" });
 
-// Un usuario hace muchas valoraciones
 User.hasMany(Rating, { foreignKey: "idUser", as: "Ratings" });
 Rating.belongsTo(User, { foreignKey: "idUser", as: "User" });
 
-// Un usuario puede seguir a muchos usuarios y ser seguido por muchos usuarios
+// SEGUIDORES
 User.belongsToMany(User, {
   through: Follower,
   as: "Following",
@@ -65,28 +64,25 @@ User.belongsToMany(User, {
   otherKey: "followerId",
 });
 
-// Una publicación puede recibir muchas denuncias
-Post.hasMany(Report, {
-  foreignKey: "idPost",
-  as: "Reports",
-});
+// DENUNCIAS
+Post.hasMany(Report, { foreignKey: "idPost", as: "Reports" });
+Report.belongsTo(Post, { foreignKey: "idPost", as: "Post" });
 
-Report.belongsTo(Post, {
-  foreignKey: "idPost",
-  as: "Post",
-});
+User.hasMany(Report, { foreignKey: "idUser", as: "Reports" });
+Report.belongsTo(User, { foreignKey: "idUser", as: "Reporter" });
 
-// Un usuario puede realizar muchas denuncias
-User.hasMany(Report, {
+// NOTIFICACIONES
+User.hasMany(Notification, {
   foreignKey: "idUser",
-  as: "Reports",
+  as: "Notifications",
 });
 
-Report.belongsTo(User, {
+Notification.belongsTo(User, {
   foreignKey: "idUser",
-  as: "Reporter",
+  as: "User",
 });
 
+// CONEXIÓN
 export async function connectDatabase() {
   await sequelize.authenticate();
   console.log("Conexión a la base de datos establecida");
@@ -106,4 +102,5 @@ export {
   Rating,
   Tag,
   Report,
+  Notification,
 };

@@ -1,0 +1,61 @@
+extends ../layout
+
+block content
+  div.container.mx-auto.px-4.py-8.max-w-4xl
+    div.flex.flex-wrap.justify-between.items-center.gap-3.mb-8
+      div
+        h1.text-white.text-3xl.font-bold Notificaciones
+        p.text-gray-400.mt-2 Novedades y avisos de tu cuenta.
+
+      if noLeidas > 0
+        span.bg-indigo-900.text-indigo-200.px-4.py-2.rounded-lg.text-sm
+          | #{noLeidas} sin leer
+
+    if noLeidas > 0
+      form.mb-5(
+        action="/notificaciones/leer-todas"
+        method="POST"
+      )
+        button.text-indigo-400.text-sm(
+          type="submit"
+          class="hover:text-indigo-300"
+        ) Marcar todas como leídas
+
+    if notifications.length > 0
+      div.space-y-3
+        each notification in notifications
+          div.rounded-xl.border.p-5(
+            class=notification.read ? "bg-gray-800 border-gray-700" : "bg-indigo-950 border-indigo-700"
+          )
+            div.flex.justify-between.items-start.gap-3
+              div.flex-1
+                div.flex.items-center.gap-2.mb-2
+                  if !notification.read
+                    span.w-2.h-2.rounded-full.bg-indigo-400
+
+                  h2.text-white.font-semibold
+                    | #{notification.title}
+
+                p.text-gray-300.text-sm
+                  | #{notification.message}
+
+                p.text-gray-500.text-xs.mt-3
+                  | #{new Date(notification.createdAt).toLocaleString()}
+
+              if !notification.read
+                form(
+                  action=`/notificaciones/${notification.idNotification}/leer`
+                  method="POST"
+                )
+                  button.text-indigo-300.text-xs(
+                    type="submit"
+                    class="hover:text-white"
+                  ) Marcar leída
+
+    else
+      div.bg-gray-800.border.border-gray-700.rounded-xl.p-10.text-center
+        div.text-4xl.mb-4 🔔
+        h2.text-white.text-xl.font-semibold.mb-2
+          | No tenés notificaciones
+        p.text-gray-400.text-sm
+          | Cuando haya novedades sobre tu cuenta, aparecerán acá.

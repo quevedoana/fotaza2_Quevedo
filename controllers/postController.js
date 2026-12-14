@@ -1,5 +1,13 @@
 
-import { Post, Photo, Tag, Comment, User, Rating } from "../models/index.js";
+import {
+  Post,
+  Photo,
+  Tag,
+  Comment,
+  User,
+  Rating,
+  Report,
+} from "../models/index.js";
 
 // Mostrar formulario de creación
 export const getCrear = (req, res) => {
@@ -110,16 +118,26 @@ export const show = async (req, res) => {
       return res.status(404).send("Publicación no encontrada.");
     }
 
-    // Los moderadores pueden consultar publicaciones inactivas.
     const esModerador = req.session.user?.role === "moderator";
 
     if (!post.active && !esModerador) {
       return res.status(404).send("Publicación no encontrada.");
     }
 
+    // Comprobar si la publicación recibió alguna denuncia.
+    const tieneDenuncia = await Report.findOne({
+      where: { idPost: post.idPost },
+    });
+
+    const esPropietario =
+      req.session.user &&
+      Number(post.idUser) === Number(req.session.user.idUser);
+
+    const puedeEditar =
+      esPropietario && post.active && !tieneDenuncia;
+
     const postData = post.toJSON();
 
-    // Convertimos las imágenes a Base64 para mostrarlas.
     postData.Photos = postData.Photos.map((photo) => ({
       ...photo,
       imageSrc: photo.photo
@@ -127,7 +145,6 @@ export const show = async (req, res) => {
         : null,
     }));
 
-    // Preparamos las imágenes para el carrusel.
     const fotos = postData.Photos
       .map((photo) => photo.imageSrc)
       .filter((foto) => foto !== null);
@@ -135,6 +152,7 @@ export const show = async (req, res) => {
     res.render("posts/show", {
       post: postData,
       fotos: JSON.stringify(fotos),
+      puedeEditar,
     });
   } catch (err) {
     console.error("Error al mostrar publicación:", err);
@@ -176,7 +194,6 @@ export const index = async (req, res) => {
       let totalRatings = 0;
       let sumaRatings = 0;
 
-      // Recorremos todas las fotos de la publicación.
       data.Photos.forEach((photo) => {
         const ratings = photo.Ratings || [];
 
@@ -188,7 +205,6 @@ export const index = async (req, res) => {
         );
       });
 
-      // Calculamos el promedio de todas las valoraciones.
       data.promedioRating =
         totalRatings > 0
           ? (sumaRatings / totalRatings).toFixed(1)
@@ -196,7 +212,6 @@ export const index = async (req, res) => {
 
       data.cantidadValoraciones = totalRatings;
 
-      // Convertimos las imágenes a Base64.
       data.Photos = data.Photos.map((photo) => ({
         ...photo,
         imageSrc: photo.photo
@@ -241,6 +256,17 @@ export const getEditar = async (req, res) => {
 
     if (Number(post.idUser) !== Number(req.session.user.idUser)) {
       return res.status(403).send("No autorizado");
+    }
+
+    // Bloquear la edición desde la primera denuncia.
+    const tieneDenuncia = await Report.findOne({
+      where: { idPost: post.idPost },
+    });
+
+    if (tieneDenuncia) {
+      return res.status(403).send(
+        "Esta publicación no se puede editar porque recibió una denuncia."
+      );
     }
 
     const postData = post.toJSON();
@@ -295,6 +321,17 @@ export const postEditar = async (req, res) => {
       return res.status(403).send("No autorizado");
     }
 
+    // Segunda comprobación: impide guardar cambios por URL directa.
+    const tieneDenuncia = await Report.findOne({
+      where: { idPost: post.idPost },
+    });
+
+    if (tieneDenuncia) {
+      return res.status(403).send(
+        "No podés modificar una publicación que recibió una denuncia."
+      );
+    }
+
     await post.update({
       title: titulo,
       description: descripcionLimpia,
@@ -324,7 +361,7 @@ export const postEditar = async (req, res) => {
   }
 };
 
-// Eliminar publicación (eliminación definitiva por parte del propietario)
+// Eliminar publicación
 export const eliminar = async (req, res) => {
   try {
     const post = await Post.findOne({
