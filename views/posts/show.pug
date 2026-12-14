@@ -168,6 +168,12 @@ block content
                     action='/publicaciones/' + post.idPost + '/fotos/' + post.Photos[0].idPhoto + '/rating'
                     method='POST'
                   )
+                    input#score(
+                      type='hidden'
+                      name='score'
+                      value=puntuacionActual
+                    )
+
                     p.text-gray-300.text-sm.mb-2
                       if miValoracion
                         | Tu valoración:
@@ -326,22 +332,32 @@ block content
             div.mt-6.space-y-4
 
               if tieneDenunciaPendiente
-                div.flex.gap-3.items-start.bg-yellow-900/30.border.border-yellow-700/60.rounded-xl.p-4
+                div(
+                  class='flex gap-3 items-start bg-yellow-900/30 border border-yellow-700/60 rounded-xl p-4'
+                )
                   div.text-yellow-400.text-xl
                     | ⚠
                   div
                     p.text-yellow-300.font-semibold.mb-1
                       | Publicación bajo revisión
-                    p.text-yellow-100/80.text-sm.leading-relaxed
+                    p(
+                      class='text-yellow-100/80 text-sm leading-relaxed'
+                    )
                       | Esta publicación recibió una denuncia y está siendo revisada por el equipo de moderación. Mientras dure la revisión, no podrás editar su contenido.
-                    p.text-yellow-100/60.text-xs.mt-2
+                    p(
+                      class='text-yellow-100/60 text-xs mt-2'
+                    )
                       | La edición volverá a habilitarse si las denuncias son desestimadas.
 
               if !post.active
-                div.bg-red-900/30.border.border-red-700/60.rounded-xl.p-4
+                div(
+                  class='bg-red-900/30 border border-red-700/60 rounded-xl p-4'
+                )
                   p.text-red-300.font-semibold
                     | Publicación dada de baja
-                  p.text-red-100/80.text-sm.mt-1
+                  p(
+                    class='text-red-100/80 text-sm mt-1'
+                  )
                     | Esta publicación fue retirada por el equipo de moderación.
 
               div.flex.gap-3
@@ -427,7 +443,7 @@ block content
 
       estrellas.forEach(function(estrella) {
         estrella.addEventListener('click', function() {
-          if (enviando) return;
+          if (enviando || !inputScore || !formValoracion) return;
 
           puntuacion = Number(this.dataset.valor);
           inputScore.value = puntuacion;
@@ -456,7 +472,7 @@ block content
     if (formGuardar) {
       formGuardar.addEventListener('submit', function(event) {
         var selector = document.getElementById('selectorColeccion');
-        var idCollection = selector.value;
+        var idCollection = selector ? selector.value : '';
         var idPost = formGuardar.dataset.postId;
 
         if (!idCollection) {

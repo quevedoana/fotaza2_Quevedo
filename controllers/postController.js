@@ -16,68 +16,157 @@ export const getCrear = (req, res) => {
   res.render("posts/create");
 };
 
+// Validar y convertir una imagen Base64 en Buffer
+const convertirImagen = (base64) => {
+  if (typeof base64 !== "string" || !base64.trim()) {
+    return null;
+  }
+
+  const coincidencia = base64.match(
+    /^data:image\/(jpeg|jpg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/
+  );
+
+  if (!coincidencia) {
+    return null;
+  }
+
+  const contenido = coincidencia[2];
+
+  // Validar estructura Base64
+  if (
+    contenido.length % 4 !== 0 ||
+    !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(
+      contenido
+    )
+  ) {
+    return null;
+  }
+
+  const buffer = Buffer.from(contenido, "base64");
+
+  if (!buffer.length) {
+    return null;
+  }
+
+  return buffer;
+};
+
 // Crear publicación
 export const postCrear = async (req, res) => {
   const { titulo, descripcion, etiquetas, imagenesBase64 } = req.body;
 
-  if (
-    !imagenesBase64 ||
-    (Array.isArray(imagenesBase64) && imagenesBase64.length === 0)
-  ) {
-    return res.render("posts/create", {
-      error: "Debés subir al menos una imagen",
+  // Validar título
+  const tituloLimpio = typeof titulo === "string" ? titulo.trim() : "";
+
+  if (!tituloLimpio) {
+    return res.status(400).render("posts/create", {
+      error: "El título es obligatorio.",
     });
   }
 
-  if (!titulo?.trim()) {
-    return res.render("posts/create", {
-      error: "El título es obligatorio",
+  if (tituloLimpio.length > 255) {
+    return res.status(400).render("posts/create", {
+      error: "El título no puede superar los 255 caracteres.",
     });
   }
+
+  // Normalizar las imágenes recibidas
+  const imagenesRecibidas = Array.isArray(imagenesBase64)
+    ? imagenesBase64
+    : imagenesBase64
+      ? [imagenesBase64]
+      : [];
+
+  if (imagenesRecibidas.length === 0) {
+    return res.status(400).render("posts/create", {
+      error: "Debés subir al menos una imagen.",
+    });
+  }
+
+  // Validar todas las imágenes antes de crear la publicación
+  const imagenes = imagenesRecibidas.map(convertirImagen);
+
+  if (imagenes.some((imagen) => imagen === null)) {
+    return res.status(400).render("posts/create", {
+      error: "Una o más imágenes no son válidas. Volvé a seleccionarlas.",
+    });
+  }
+
+  // Limitar la cantidad de imágenes por publicación
+  if (imagenes.length > 10) {
+    return res.status(400).render("posts/create", {
+      error: "Podés subir un máximo de 10 imágenes por publicación.",
+    });
+  }
+
+  // Evitar imágenes individuales excesivamente grandes
+  const tamanioMaximo = 5 * 1024 * 1024;
+
+  if (imagenes.some((imagen) => imagen.length > tamanioMaximo)) {
+    return res.status(400).render("posts/create", {
+      error: "Cada imagen debe pesar como máximo 5 MB.",
+    });
+  }
+
+  const transaction = await Post.sequelize.transaction();
 
   try {
-    const post = await Post.create({
-      title: titulo.trim(),
-      description: descripcion,
-      idUser: req.session.user.idUser,
-      active: true,
-    });
+    const post = await Post.create(
+      {
+        title: tituloLimpio,
+        description:
+          typeof descripcion === "string" ? descripcion.trim() : null,
+        idUser: req.session.user.idUser,
+        active: true,
+      },
+      { transaction }
+    );
 
-    const imagenes = Array.isArray(imagenesBase64)
-      ? imagenesBase64
-      : [imagenesBase64];
-
-    for (const base64 of imagenes) {
-      const base64Data = base64.split(",")[1] || base64;
-      const imageBuffer = Buffer.from(base64Data, "base64");
-
-      await Photo.create({
-        idPost: post.idPost,
-        photo: imageBuffer,
-        copyright: false,
-        commentsActive: true,
-      });
+    // Guardar las imágenes
+    for (const imageBuffer of imagenes) {
+      await Photo.create(
+        {
+          idPost: post.idPost,
+          photo: imageBuffer,
+          copyright: false,
+          commentsActive: true,
+        },
+        { transaction }
+      );
     }
 
-    if (etiquetas) {
-      const tags = etiquetas
-        .split(",")
-        .map((t) => t.trim().toLowerCase())
-        .filter((t) => t);
+    // Procesar etiquetas
+    if (typeof etiquetas === "string" && etiquetas.trim()) {
+      const tags = [
+        ...new Set(
+          etiquetas
+            .split(",")
+            .map((tag) => tag.trim().toLowerCase())
+            .filter((tag) => tag.length > 0)
+        ),
+      ];
 
       for (const tagName of tags) {
         const [tag] = await Tag.findOrCreate({
           where: { nameTag: tagName },
+          transaction,
         });
 
-        await post.addTag(tag);
+        await post.addTag(tag, { transaction });
       }
     }
 
-    res.redirect("/publicaciones");
+    await transaction.commit();
+
+    return res.redirect("/publicaciones");
   } catch (err) {
+    await transaction.rollback();
+
     console.error("Error al crear publicación:", err);
-    res.redirect("/publicaciones/crear");
+
+    return res.status(500).render("posts/create", {
+      error: "Ocurrió un error al crear la publicación. Intentá nuevamente.",
+    });
   }
 };
 
@@ -190,7 +279,7 @@ export const show = async (req, res) => {
       .map((photo) => photo.imageSrc)
       .filter((foto) => foto !== null);
 
-    res.render("posts/show", {
+    return res.render("posts/show", {
       post: postData,
       fotos: JSON.stringify(fotos),
       puedeEditar,
@@ -201,7 +290,7 @@ export const show = async (req, res) => {
     });
   } catch (err) {
     console.error("Error al mostrar publicación:", err);
-    res.status(500).send("Error del servidor: " + err.message);
+    return res.status(500).send("Error del servidor: " + err.message);
   }
 };
 
@@ -283,14 +372,14 @@ export const index = async (req, res) => {
       return data;
     });
 
-    res.render("posts/index", {
+    return res.render("posts/index", {
       title: "Publicaciones",
       posts: postsConImagenes,
     });
   } catch (err) {
     console.error("Error al cargar las publicaciones:", err);
 
-    res.render("posts/index", {
+    return res.render("posts/index", {
       title: "Publicaciones",
       posts: [],
     });
@@ -349,14 +438,14 @@ export const getEditar = async (req, res) => {
       .map((tag) => tag.nameTag)
       .join(", ");
 
-    res.render("posts/edit", {
+    return res.render("posts/edit", {
       title: "Editar Publicación",
       post: postData,
       tagsString,
     });
   } catch (err) {
     console.error("Error al cargar formulario de edición:", err);
-    res.redirect("/publicaciones");
+    return res.redirect("/publicaciones");
   }
 };
 
@@ -364,9 +453,22 @@ export const getEditar = async (req, res) => {
 export const postEditar = async (req, res) => {
   const { titulo, descripcion, etiquetas } = req.body;
 
-  const descripcionLimpia = descripcion
-    ? descripcion.replace(/<[^>]*>/g, "").trim()
-    : null;
+  const tituloLimpio = typeof titulo === "string" ? titulo.trim() : "";
+
+  if (!tituloLimpio) {
+    return res.status(400).send("El título es obligatorio.");
+  }
+
+  if (tituloLimpio.length > 255) {
+    return res.status(400).send(
+      "El título no puede superar los 255 caracteres."
+    );
+  }
+
+  const descripcionLimpia =
+    typeof descripcion === "string"
+      ? descripcion.replace(/<[^>]*>/g, "").trim()
+      : null;
 
   try {
     const post = await Post.findOne({
@@ -399,17 +501,21 @@ export const postEditar = async (req, res) => {
     }
 
     await post.update({
-      title: titulo,
+      title: tituloLimpio,
       description: descripcionLimpia,
     });
 
     if (etiquetas !== undefined) {
       await post.setTags([]);
 
-      const tags = etiquetas
-        .split(",")
-        .map((tag) => tag.trim().toLowerCase())
-        .filter((tag) => tag);
+      const tags = [
+        ...new Set(
+          etiquetas
+            .split(",")
+            .map((tag) => tag.trim().toLowerCase())
+            .filter((tag) => tag)
+        ),
+      ];
 
       for (const tagName of tags) {
         const [tag] = await Tag.findOrCreate({
@@ -420,10 +526,10 @@ export const postEditar = async (req, res) => {
       }
     }
 
-    res.redirect("/publicaciones");
+    return res.redirect("/publicaciones");
   } catch (err) {
     console.error("Error al editar publicación:", err);
-    res.redirect("/publicaciones");
+    return res.redirect("/publicaciones");
   }
 };
 
@@ -453,9 +559,9 @@ export const eliminar = async (req, res) => {
 
     await post.destroy();
 
-    res.redirect("/publicaciones");
+    return res.redirect("/publicaciones");
   } catch (err) {
     console.error("Error al eliminar publicación:", err);
-    res.redirect("/publicaciones");
+    return res.redirect("/publicaciones");
   }
 };
