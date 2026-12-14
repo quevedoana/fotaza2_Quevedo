@@ -10,7 +10,10 @@ export const getCrear = (req, res) => {
 export const postCrear = async (req, res) => {
   const { titulo, descripcion, etiquetas, imagenesBase64 } = req.body;
 
-  if (!imagenesBase64 || (Array.isArray(imagenesBase64) && imagenesBase64.length === 0)) {
+  if (
+    !imagenesBase64 ||
+    (Array.isArray(imagenesBase64) && imagenesBase64.length === 0)
+  ) {
     return res.render("posts/create", {
       error: "Debés subir al menos una imagen",
     });
@@ -27,6 +30,7 @@ export const postCrear = async (req, res) => {
       title: titulo.trim(),
       description: descripcion,
       idUser: req.session.user.idUser,
+      active: true,
     });
 
     const imagenes = Array.isArray(imagenesBase64)
@@ -103,15 +107,19 @@ export const show = async (req, res) => {
     });
 
     if (!post) {
-      return res.render("posts/show", {
-        post: null,
-        fotos: "[]",
-      });
+      return res.status(404).send("Publicación no encontrada.");
+    }
+
+    // Los moderadores pueden consultar publicaciones inactivas.
+    const esModerador = req.session.user?.role === "moderator";
+
+    if (!post.active && !esModerador) {
+      return res.status(404).send("Publicación no encontrada.");
     }
 
     const postData = post.toJSON();
 
-    // Convertimos las imágenes a Base64 para mostrarlas
+    // Convertimos las imágenes a Base64 para mostrarlas.
     postData.Photos = postData.Photos.map((photo) => ({
       ...photo,
       imageSrc: photo.photo
@@ -119,7 +127,7 @@ export const show = async (req, res) => {
         : null,
     }));
 
-    // Preparamos las imágenes para el carrusel
+    // Preparamos las imágenes para el carrusel.
     const fotos = postData.Photos
       .map((photo) => photo.imageSrc)
       .filter((foto) => foto !== null);
@@ -134,10 +142,11 @@ export const show = async (req, res) => {
   }
 };
 
-// Listar publicaciones
+// Listar publicaciones activas
 export const index = async (req, res) => {
   try {
     const posts = await Post.findAll({
+      where: { active: true },
       include: [
         {
           model: Photo,
@@ -167,7 +176,7 @@ export const index = async (req, res) => {
       let totalRatings = 0;
       let sumaRatings = 0;
 
-      // Recorremos todas las fotos de la publicación
+      // Recorremos todas las fotos de la publicación.
       data.Photos.forEach((photo) => {
         const ratings = photo.Ratings || [];
 
@@ -179,7 +188,7 @@ export const index = async (req, res) => {
         );
       });
 
-      // Calculamos el promedio de todas las valoraciones
+      // Calculamos el promedio de todas las valoraciones.
       data.promedioRating =
         totalRatings > 0
           ? (sumaRatings / totalRatings).toFixed(1)
@@ -187,7 +196,7 @@ export const index = async (req, res) => {
 
       data.cantidadValoraciones = totalRatings;
 
-      // Convertimos las imágenes a Base64
+      // Convertimos las imágenes a Base64.
       data.Photos = data.Photos.map((photo) => ({
         ...photo,
         imageSrc: photo.photo
@@ -216,7 +225,10 @@ export const index = async (req, res) => {
 export const getEditar = async (req, res) => {
   try {
     const post = await Post.findOne({
-      where: { idPost: req.params.id },
+      where: {
+        idPost: req.params.id,
+        active: true,
+      },
       include: [
         { model: Photo, as: "Photos" },
         { model: Tag, as: "Tags" },
@@ -269,7 +281,10 @@ export const postEditar = async (req, res) => {
 
   try {
     const post = await Post.findOne({
-      where: { idPost: req.params.id },
+      where: {
+        idPost: req.params.id,
+        active: true,
+      },
     });
 
     if (!post) {
@@ -309,11 +324,14 @@ export const postEditar = async (req, res) => {
   }
 };
 
-// Eliminar publicación
+// Eliminar publicación (eliminación definitiva por parte del propietario)
 export const eliminar = async (req, res) => {
   try {
     const post = await Post.findOne({
-      where: { idPost: req.params.id },
+      where: {
+        idPost: req.params.id,
+        active: true,
+      },
     });
 
     if (!post) {

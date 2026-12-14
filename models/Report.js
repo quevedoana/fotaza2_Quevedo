@@ -2,49 +2,38 @@
 import { Model, DataTypes } from "sequelize";
 import sequelize from "../db/config.js";
 
-class Report extends Model {}
+class Post extends Model {}
 
-Report.init(
+Post.init(
   {
-    idReport: {
+    idPost: {
       type: DataTypes.INTEGER,
       allowNull: false,
       primaryKey: true,
       autoIncrement: true,
     },
-    idPost: {
-      type: DataTypes.INTEGER,
+    title: {
+      type: DataTypes.STRING,
       allowNull: false,
+    },
+    description: {
+      type: DataTypes.STRING,
     },
     idUser: {
       type: DataTypes.INTEGER,
       allowNull: false,
     },
-    reason: {
-      type: DataTypes.STRING,
+    active: {
+      type: DataTypes.BOOLEAN,
       allowNull: false,
-    },
-    description: {
-      type: DataTypes.TEXT,
-      allowNull: true,
-    },
-    status: {
-      type: DataTypes.ENUM("pending", "accepted", "rejected"),
-      allowNull: false,
-      defaultValue: "pending",
+      defaultValue: true,
     },
   },
   {
     sequelize,
-    tableName: "Reports",
+    tableName: "Posts",
     timestamps: true,
-    indexes: [
-      {
-        unique: true,
-        fields: ["idPost", "idUser"],
-      },
-    ],
   }
 );
 
-export default Report;
+export default Post;

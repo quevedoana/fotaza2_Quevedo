@@ -10,7 +10,14 @@ router.use(authMiddleware, moderatorMiddleware);
 
 router.get("/", reportController.index);
 
-router.post("/:idReport/aceptar", reportController.aceptar);
-router.post("/:idReport/rechazar", reportController.rechazar);
+router.post(
+  "/:idPost/dar-de-baja",
+  reportController.darDeBaja
+);
+
+router.post(
+  "/:idPost/desestimar",
+  reportController.desestimar
+);
 
 export default router;

@@ -3,90 +3,104 @@ extends ../layout
 
 block content
   div.container.mx-auto.px-4.py-8
-    h1.text-white.text-3xl.font-bold.mb-2 Panel de moderación
-    p.text-gray-400.mb-8 Administración de denuncias de publicaciones
+    div.flex.flex-wrap.justify-between.items-center.gap-3.mb-8
+      div
+        h1.text-white.text-3xl.font-bold Panel de moderación
+        p.text-gray-400.mt-2 Publicaciones que requieren revisión del validador.
 
-    if reports && reports.length > 0
+      span.bg-purple-700.text-white.text-sm.px-4.py-2.rounded-full
+        | #{posts.length} publicaciones pendientes
+
+    if posts && posts.length > 0
       div.space-y-6
-        each report in reports
-          div.bg-gray-800.rounded-lg.p-6.shadow-lg
-            div.flex.flex-wrap.justify-between.items-center.gap-3.mb-4
-              h2.text-white.text-xl.font-semibold
-                | Denuncia ##{report.idReport}
+        each post in posts
+          div.bg-gray-800.rounded-xl.p-6.shadow-lg.border.border-gray-700
+            div.flex.flex-wrap.justify-between.items-start.gap-4.mb-5
+              div
+                h2.text-white.text-xl.font-bold= post.title
+                p.text-gray-400.text-sm.mt-1
+                  | Publicación ##{post.idPost}
 
-              if report.status === 'pending'
-                span.bg-yellow-600.text-white.text-xs.px-3.py-1.rounded-full Pendiente
-              else if report.status === 'accepted'
-                span.bg-green-700.text-white.text-xs.px-3.py-1.rounded-full Aceptada
+              div.bg-red-900.text-red-200.px-3.py-2.rounded-lg.text-sm
+                | #{post.cantidadDenunciantes} denunciantes diferentes
+
+            if post.description
+              p.text-gray-300.mb-4= post.description
+
+            div.bg-gray-700.rounded-lg.p-4.mb-5
+              h3.text-white.font-semibold.mb-3 Datos del autor
+
+              if post.Author
+                div.flex.items-center.gap-3
+                  div
+                    p.text-white.font-medium
+                      | #{post.Author.fullName}
+                    p.text-indigo-300.text-sm
+                      | @#{post.Author.userName}
+
+                  a.text-indigo-400.text-sm(
+                    href=`/usuarios/${post.Author.idUser}`
+                    class='hover:text-indigo-300'
+                  ) Ver perfil
               else
-                span.bg-red-700.text-white.text-xs.px-3.py-1.rounded-full Rechazada
+                p.text-gray-400 Usuario no disponible
 
-            if report.Post
-              div.border-t.border-gray-700.pt-4
-                h3.text-white.text-lg.font-semibold.mb-2
-                  | #{report.Post.title}
+              a.inline-block.mt-3.text-indigo-400(
+                href=`/publicaciones/${post.idPost}`
+                target="_blank"
+                class='hover:text-indigo-300'
+              ) Ver publicación
 
-                if report.Post.description
-                  p.text-gray-400.mb-3= report.Post.description
+            div.mb-5
+              h3.text-white.font-semibold.mb-3
+                | Denuncias recibidas (#{post.Reports.length})
 
-                p.text-gray-400.text-sm
-                  | Autor:
-                  if report.Post.Author
-                    span.text-indigo-400.ml-1
-                      | @#{report.Post.Author.userName}
-                  else
-                    span.ml-1 Usuario desconocido
+              div.space-y-3
+                each report in post.Reports
+                  div.bg-gray-700.rounded-lg.p-4
+                    div.flex.flex-wrap.justify-between.gap-2
+                      p.text-yellow-300.font-medium= report.reason
 
-                a.inline-block.mt-3.text-indigo-400(
-                  href=`/publicaciones/${report.Post.idPost}`
-                  class='hover:text-indigo-300'
-                  target='_blank'
-                ) Ver publicación
+                      span.text-gray-400.text-xs
+                        | #{new Date(report.createdAt).toLocaleString()}
 
-            div.mt-5.bg-gray-700.rounded-lg.p-4
-              h3.text-white.font-semibold.mb-2 Datos de la denuncia
+                    if report.description
+                      p.text-gray-300.text-sm.mt-2= report.description
 
-              p.text-gray-300.text-sm.mb-2
-                | Motivo:
-                span.text-white.ml-1= report.reason
+                    p.text-gray-400.text-sm.mt-2
+                      | Denunciante:
+                      if report.Reporter
+                        span.text-indigo-300.ml-1
+                          | @#{report.Reporter.userName}
+                      else
+                        span.ml-1 Usuario desconocido
 
-              if report.description
-                p.text-gray-300.text-sm.mb-2
-                  | Descripción:
-                p.text-white.text-sm= report.description
-
-              p.text-gray-400.text-sm
-                | Denunciado por:
-                if report.Reporter
-                  span.text-indigo-400.ml-1
-                    | @#{report.Reporter.userName}
-                else
-                  span.ml-1 Usuario desconocido
-
-              p.text-gray-500.text-xs.mt-3
-                | Fecha: #{new Date(report.createdAt).toLocaleString()}
-
-            if report.status === 'pending'
-              div.flex.flex-wrap.gap-3.mt-5
-                form(
-                  action=`/moderacion/${report.idReport}/aceptar`
-                  method='POST'
-                  onsubmit='return confirm("¿Aceptar esta denuncia?")'
+            div.flex.flex-wrap.gap-3.pt-4.border-t.border-gray-700
+              form(
+                action=`/moderacion/${post.idPost}/dar-de-baja`
+                method="POST"
+                onsubmit='return confirm("¿Estás seguro de que querés dar de baja esta publicación? Esta acción contará como una sanción para su autor.")'
+              )
+                button.bg-red-700.text-white.px-5.py-2.rounded-lg(
+                  type="submit"
+                  class='hover:bg-red-600'
                 )
-                  button.bg-green-700.text-white.px-4.py-2.rounded(
-                    type='submit'
-                    class='hover:bg-green-600'
-                  ) Aceptar denuncia
+                  | Dar de baja publicación
 
-                form(
-                  action=`/moderacion/${report.idReport}/rechazar`
-                  method='POST'
-                  onsubmit='return confirm("¿Rechazar esta denuncia?")'
+              form(
+                action=`/moderacion/${post.idPost}/desestimar`
+                method="POST"
+                onsubmit='return confirm("¿Querés desestimar todas las denuncias de esta publicación?")'
+              )
+                button.bg-gray-600.text-white.px-5.py-2.rounded-lg(
+                  type="submit"
+                  class='hover:bg-gray-500'
                 )
-                  button.bg-red-700.text-white.px-4.py-2.rounded(
-                    type='submit'
-                    class='hover:bg-red-600'
-                  ) Rechazar denuncia
+                  | Desestimar denuncias
+
     else
-      div.bg-gray-800.rounded-lg.p-8.text-center
-        p.text-gray-300.text-lg No hay denuncias registradas.
+      div.bg-gray-800.rounded-xl.p-10.text-center
+        h2.text-white.text-xl.font-semibold.mb-2
+          | No hay publicaciones pendientes
+        p.text-gray-400
+          | Las publicaciones aparecerán aquí cuando reciban denuncias de cuatro usuarios diferentes.

@@ -1,55 +1,97 @@
 
 import { Report, Post, User } from "../models/index.js";
+import sequelize from "../db/config.js";
 
-// Mostrar todas las denuncias
+const MIN_DENUNCIAS = 4;
+
+// Mostrar publicaciones que alcanzaron el límite de denuncias.
 export const index = async (req, res) => {
   try {
-    const reports = await Report.findAll({
+    const posts = await Post.findAll({
       include: [
         {
-          model: Post,
-          as: "Post",
-          include: [
-            {
-              model: User,
-              as: "Author",
-            },
+          model: User,
+          as: "Author",
+          attributes: [
+            "idUser",
+            "userName",
+            "fullName",
+            "profilePhoto",
+            "active",
           ],
         },
         {
-          model: User,
-          as: "Reporter",
+          model: Report,
+          as: "Reports",
+          include: [
+            {
+              model: User,
+              as: "Reporter",
+              attributes: ["idUser", "userName"],
+            },
+          ],
         },
       ],
       order: [["createdAt", "DESC"]],
     });
 
-    res.render("moderation/index", { reports });
+    const publicacionesDenunciadas = posts
+      .map((post) => {
+        const data = post.toJSON();
+
+        const denunciantes = [
+          ...new Set(
+            data.Reports.map((report) => Number(report.idUser))
+          ),
+        ];
+
+        return {
+          ...data,
+          cantidadDenuncias: data.Reports.length,
+          cantidadDenunciantes: denunciantes.length,
+        };
+      })
+      .filter(
+        (post) =>
+          post.active &&
+          post.cantidadDenunciantes >= MIN_DENUNCIAS &&
+          post.Reports.some((report) => report.status === "pending")
+      );
+
+    res.render("moderation/index", {
+      posts: publicacionesDenunciadas,
+    });
   } catch (error) {
-    console.error("Error al cargar las denuncias:", error);
-    res.status(500).send("Error al cargar las denuncias");
+    console.error("Error al cargar las publicaciones denunciadas:", error);
+    res.status(500).send("Error al cargar las denuncias.");
   }
 };
 
-// Crear una denuncia
+// Crear una denuncia.
 export const crear = async (req, res) => {
   try {
     const { idPost } = req.params;
     const { reason, description } = req.body;
     const idUser = req.session.user.idUser;
 
-    if (!reason) {
-      return res.status(400).send("Tenés que seleccionar un motivo.");
+    if (!reason?.trim()) {
+      return res.status(400).send(
+        "Tenés que seleccionar un motivo."
+      );
     }
 
     const post = await Post.findByPk(idPost);
 
-    if (!post) {
-      return res.status(404).send("Publicación no encontrada.");
+    if (!post || !post.active) {
+      return res.status(404).send(
+        "Publicación no encontrada."
+      );
     }
 
     if (Number(post.idUser) === Number(idUser)) {
-      return res.status(403).send("No podés denunciar tu propia publicación.");
+      return res.status(403).send(
+        "No podés denunciar tu propia publicación."
+      );
     }
 
     const existingReport = await Report.findOne({
@@ -57,66 +99,167 @@ export const crear = async (req, res) => {
     });
 
     if (existingReport) {
-      return res.status(409).send("Ya denunciaste esta publicación.");
+      return res.status(409).send(
+        "Ya denunciaste esta publicación."
+      );
     }
 
+    // IMPORTANTE: se crea una denuncia, no una publicación.
     await Report.create({
-      idPost,
-      idUser,
-      reason,
-      description: description || null,
+      idPost: Number(idPost),
+      idUser: Number(idUser),
+      reason: reason.trim(),
+      description: description?.trim() || null,
       status: "pending",
     });
 
     res.redirect(`/publicaciones/${idPost}`);
   } catch (error) {
     console.error("Error al crear la denuncia:", error);
+
+    if (error.name === "SequelizeUniqueConstraintError") {
+      return res.status(409).send(
+        "Ya denunciaste esta publicación."
+      );
+    }
+
     res.status(500).send("Error al enviar la denuncia.");
   }
 };
 
-// Aceptar una denuncia
-export const aceptar = async (req, res) => {
+// Dar de baja una publicación.
+export const darDeBaja = async (req, res) => {
   try {
-    const report = await Report.findByPk(req.params.idReport);
+    const { idPost } = req.params;
 
-    if (!report) {
-      return res.status(404).send("Denuncia no encontrada");
+    const post = await Post.findByPk(idPost);
+
+    if (!post) {
+      return res.status(404).send(
+        "Publicación no encontrada."
+      );
     }
 
-    if (report.status !== "pending") {
-      return res.status(400).send("Esta denuncia ya fue resuelta.");
+    if (!post.active) {
+      return res.status(400).send(
+        "Esta publicación ya fue dada de baja."
+      );
     }
 
-    report.status = "accepted";
-    await report.save();
+    const reportesPendientes = await Report.findAll({
+      where: {
+        idPost,
+        status: "pending",
+      },
+    });
+
+    const denunciantes = new Set(
+      reportesPendientes.map((report) => Number(report.idUser))
+    );
+
+    if (denunciantes.size < MIN_DENUNCIAS) {
+      return res.status(400).send(
+        "La publicación todavía no alcanza las cuatro denuncias necesarias."
+      );
+    }
+
+    const autor = await User.findByPk(post.idUser);
+
+    if (!autor) {
+      return res.status(404).send(
+        "No se encontró al autor."
+      );
+    }
+
+    await sequelize.transaction(async (transaction) => {
+      await post.update(
+        { active: false },
+        { transaction }
+      );
+
+      await Report.update(
+        { status: "accepted" },
+        {
+          where: {
+            idPost,
+            status: "pending",
+          },
+          transaction,
+        }
+      );
+
+      const publicacionesDadasDeBaja = await Post.count({
+        where: {
+          idUser: autor.idUser,
+          active: false,
+        },
+        transaction,
+      });
+
+      if (publicacionesDadasDeBaja >= 3) {
+        await autor.update(
+          { active: false },
+          { transaction }
+        );
+      }
+    });
 
     res.redirect("/moderacion");
   } catch (error) {
-    console.error("Error al aceptar la denuncia:", error);
-    res.status(500).send("Error al aceptar la denuncia");
+    console.error("Error al dar de baja la publicación:", error);
+    res.status(500).send(
+      "Error al dar de baja la publicación."
+    );
   }
 };
 
-// Rechazar una denuncia
-export const rechazar = async (req, res) => {
+// Desestimar las denuncias de una publicación.
+export const desestimar = async (req, res) => {
   try {
-    const report = await Report.findByPk(req.params.idReport);
+    const { idPost } = req.params;
 
-    if (!report) {
-      return res.status(404).send("Denuncia no encontrada");
+    const post = await Post.findByPk(idPost);
+
+    if (!post) {
+      return res.status(404).send(
+        "Publicación no encontrada."
+      );
     }
 
-    if (report.status !== "pending") {
-      return res.status(400).send("Esta denuncia ya fue resuelta.");
+    if (!post.active) {
+      return res.status(400).send(
+        "La publicación ya fue dada de baja."
+      );
     }
 
-    report.status = "rejected";
-    await report.save();
+    const reportesPendientes = await Report.count({
+      where: {
+        idPost,
+        status: "pending",
+      },
+    });
+
+    if (reportesPendientes === 0) {
+      return res.status(400).send(
+        "No hay denuncias pendientes para desestimar."
+      );
+    }
+
+    await Report.update(
+      { status: "rejected" },
+      {
+        where: {
+          idPost,
+          status: "pending",
+        },
+      }
+    );
 
     res.redirect("/moderacion");
   } catch (error) {
-    console.error("Error al rechazar la denuncia:", error);
-    res.status(500).send("Error al rechazar la denuncia");
+    console.error("Error al desestimar las denuncias:", error);
+    res.status(500).send(
+      "Error al desestimar las denuncias."
+    );
   }
 };
