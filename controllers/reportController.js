@@ -36,6 +36,7 @@ export const index = async (req, res) => {
               attributes: ["idUser", "userName"],
             },
           ],
+          order: [["createdAt", "ASC"]],
         },
       ],
       order: [["createdAt", "DESC"]],
@@ -45,8 +46,7 @@ export const index = async (req, res) => {
       .map((post) => {
         const data = post.toJSON();
 
-        // Contamos únicamente las denuncias pendientes.
-        const reportesPendientes = data.Reports.filter(
+        const reportesPendientes = (data.Reports || []).filter(
           (report) => report.status === "pending"
         );
 
@@ -60,6 +60,7 @@ export const index = async (req, res) => {
 
         return {
           ...data,
+          Reports: reportesPendientes,
           cantidadDenuncias: reportesPendientes.length,
           cantidadDenunciantes: denunciantes.length,
         };
@@ -91,7 +92,7 @@ export const crear = async (req, res) => {
     const { idPost } = req.params;
     const reason = req.body.reason?.trim();
     const description = req.body.description?.trim() || null;
-    const idUser = req.session.user.idUser;
+    const idUser = Number(req.session.user.idUser);
 
     if (!reason) {
       return res.status(400).send(
@@ -107,7 +108,7 @@ export const crear = async (req, res) => {
       );
     }
 
-    if (Number(post.idUser) === Number(idUser)) {
+    if (Number(post.idUser) === idUser) {
       return res.status(403).send(
         "No podés denunciar tu propia publicación."
       );
@@ -116,7 +117,7 @@ export const crear = async (req, res) => {
     const existingReport = await Report.findOne({
       where: {
         idPost: Number(idPost),
-        idUser: Number(idUser),
+        idUser,
       },
     });
 
@@ -126,13 +127,37 @@ export const crear = async (req, res) => {
       );
     }
 
+    const denunciaPendienteAnterior = await Report.findOne({
+      where: {
+        idPost: Number(idPost),
+        status: "pending",
+      },
+    });
+
     await Report.create({
       idPost: Number(idPost),
-      idUser: Number(idUser),
+      idUser,
       reason,
       description,
       status: "pending",
     });
+
+    if (!denunciaPendienteAnterior) {
+      try {
+        await Notification.create({
+          idUser: post.idUser,
+          title: "Tu publicación recibió una denuncia",
+          message: `Tu publicación "${post.title}" recibió una denuncia. Mientras haya denuncias pendientes, no podrás editarla.`,
+          link: `/publicaciones/${post.idPost}`,
+          read: false,
+        });
+      } catch (notificationError) {
+        console.error(
+          "Error al crear notificación de denuncia:",
+          notificationError
+        );
+      }
+    }
 
     return res.redirect(`/publicaciones/${idPost}`);
   } catch (error) {
@@ -169,7 +194,6 @@ export const darDeBaja = async (req, res) => {
       );
     }
 
-    // Contar denunciantes únicos con denuncias pendientes.
     const reportesPendientes = await Report.findAll({
       where: {
         idPost: Number(idPost),
@@ -199,13 +223,11 @@ export const darDeBaja = async (req, res) => {
     }
 
     await sequelize.transaction(async (transaction) => {
-      // Dar de baja la publicación.
       await post.update(
         { active: false },
         { transaction }
       );
 
-      // Aceptar las denuncias pendientes.
       await Report.update(
         { status: "accepted" },
         {
@@ -217,7 +239,6 @@ export const darDeBaja = async (req, res) => {
         }
       );
 
-      // Contar las publicaciones dadas de baja del autor.
       const publicacionesDadasDeBaja = await Post.count({
         where: {
           idUser: autor.idUser,
@@ -226,7 +247,6 @@ export const darDeBaja = async (req, res) => {
         transaction,
       });
 
-      // Desactivar la cuenta al alcanzar tres sanciones.
       if (publicacionesDadasDeBaja >= 3) {
         await autor.update(
           { active: false },
@@ -234,7 +254,6 @@ export const darDeBaja = async (req, res) => {
         );
       }
 
-      // Crear notificación para el autor.
       await Notification.create(
         {
           idUser: autor.idUser,
@@ -260,10 +279,24 @@ export const darDeBaja = async (req, res) => {
   }
 };
 
-// Desestimar las denuncias.
+// Desestimar UNA denuncia individual.
 export const desestimar = async (req, res) => {
   try {
-    const { idPost } = req.params;
+    const { idPost, idReport } = req.params;
+
+    const denuncia = await Report.findOne({
+      where: {
+        idReport: Number(idReport),
+        idPost: Number(idPost),
+        status: "pending",
+      },
+    });
+
+    if (!denuncia) {
+      return res.status(404).send(
+        "La denuncia no existe o ya fue resuelta."
+      );
+    }
 
     const post = await Post.findByPk(idPost);
 
@@ -279,41 +312,22 @@ export const desestimar = async (req, res) => {
       );
     }
 
-    const reportesPendientes = await Report.count({
-      where: {
-        idPost: Number(idPost),
-        status: "pending",
-      },
-    });
-
-    if (reportesPendientes === 0) {
-      return res.status(400).send(
-        "No hay denuncias pendientes para desestimar."
-      );
-    }
-
     await sequelize.transaction(async (transaction) => {
-      await Report.update(
+      await denuncia.update(
         { status: "rejected" },
-        {
-          where: {
-            idPost: Number(idPost),
-            status: "pending",
-          },
-          transaction,
-        }
+        { transaction }
       );
     });
 
     return res.redirect("/moderacion");
   } catch (error) {
     console.error(
-      "Error al desestimar las denuncias:",
+      "Error al desestimar la denuncia:",
       error
     );
 
     return res.status(500).send(
-      "Error al desestimar las denuncias."
+      "Error al desestimar la denuncia."
     );
   }
 };

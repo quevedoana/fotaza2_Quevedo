@@ -1,11 +1,16 @@
 
-import { Rating, Photo, Post } from "../models/index.js";
+import {
+  Rating,
+  Photo,
+  Post,
+  Notification,
+} from "../models/index.js";
 
 export const valorar = async (req, res) => {
   const { idPost, idPhoto } = req.params;
 
   try {
-    const idUser = req.session.user.idUser;
+    const idUser = Number(req.session.user.idUser);
     const score = Number(req.body.score);
 
     // Validar que la puntuación sea un entero entre 1 y 5.
@@ -37,8 +42,10 @@ export const valorar = async (req, res) => {
       return res.redirect(`/publicaciones/${idPost}`);
     }
 
+    const idAutor = Number(foto.Post.idUser);
+
     // No permitir valorar publicaciones propias.
-    if (Number(foto.Post.idUser) === Number(idUser)) {
+    if (idAutor === idUser) {
       return res.redirect(`/publicaciones/${idPost}`);
     }
 
@@ -51,7 +58,7 @@ export const valorar = async (req, res) => {
     });
 
     if (ratingExistente) {
-      // Actualizar la valoración existente.
+      // Actualizar la valoración sin generar otra notificación.
       await ratingExistente.update({ score });
     } else {
       // Crear una nueva valoración.
@@ -60,10 +67,25 @@ export const valorar = async (req, res) => {
         idUser,
         score,
       });
+
+      // Notificar al autor solamente en la primera valoración.
+      try {
+        await Notification.create({
+          idUser: idAutor,
+          title: "Nueva valoración",
+          message: `@${req.session.user.userName} valoró una imagen de tu publicación "${foto.Post.title}" con ${score} estrellas.`,
+          link: `/publicaciones/${idPost}`,
+          read: false,
+        });
+      } catch (notificationError) {
+        console.error(
+          "Error al crear notificación de valoración:",
+          notificationError
+        );
+      }
     }
 
     return res.redirect(`/publicaciones/${idPost}`);
-
   } catch (err) {
     console.error("Error al valorar la foto:", err);
     return res.redirect(`/publicaciones/${idPost}`);
