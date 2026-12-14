@@ -1,3 +1,4 @@
+
 import { User, Post, Photo, Follower } from "../models/index.js";
 
 export const perfil = async (req, res) => {
@@ -9,6 +10,10 @@ export const perfil = async (req, res) => {
         {
           model: Post,
           as: "Posts",
+          where: {
+            active: true,
+          },
+          required: false,
           include: [
             {
               model: Photo,
@@ -25,10 +30,10 @@ export const perfil = async (req, res) => {
 
     const userData = user.toJSON();
 
-    userData.Posts = userData.Posts.map(post => ({
+    userData.Posts = userData.Posts.map((post) => ({
       ...post,
       portada:
-        post.Photos.length > 0
+        post.Photos && post.Photos.length > 0 && post.Photos[0].photo
           ? `data:image/jpeg;base64,${Buffer.from(
               post.Photos[0].photo
             ).toString("base64")}`
@@ -66,9 +71,8 @@ export const perfil = async (req, res) => {
       seguidos,
       yaLoSigo,
     });
-
   } catch (err) {
-    console.error(err);
-    res.status(500).send(err.message);
+    console.error("Error al cargar el perfil:", err);
+    res.status(500).send("Error al cargar el perfil.");
   }
 };

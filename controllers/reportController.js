@@ -1,5 +1,11 @@
 
-import { Report, Post, User } from "../models/index.js";
+import {
+  Report,
+  Post,
+  User,
+  Notification,
+} from "../models/index.js";
+
 import sequelize from "../db/config.js";
 
 const MIN_DENUNCIAS = 4;
@@ -55,14 +61,20 @@ export const index = async (req, res) => {
         (post) =>
           post.active &&
           post.cantidadDenunciantes >= MIN_DENUNCIAS &&
-          post.Reports.some((report) => report.status === "pending")
+          post.Reports.some(
+            (report) => report.status === "pending"
+          )
       );
 
     res.render("moderation/index", {
       posts: publicacionesDenunciadas,
     });
   } catch (error) {
-    console.error("Error al cargar las publicaciones denunciadas:", error);
+    console.error(
+      "Error al cargar las publicaciones denunciadas:",
+      error
+    );
+
     res.status(500).send("Error al cargar las denuncias.");
   }
 };
@@ -104,7 +116,6 @@ export const crear = async (req, res) => {
       );
     }
 
-    // IMPORTANTE: se crea una denuncia, no una publicación.
     await Report.create({
       idPost: Number(idPost),
       idUser: Number(idUser),
@@ -172,11 +183,13 @@ export const darDeBaja = async (req, res) => {
     }
 
     await sequelize.transaction(async (transaction) => {
+      // Dar de baja la publicación.
       await post.update(
         { active: false },
         { transaction }
       );
 
+      // Aceptar las denuncias pendientes.
       await Report.update(
         { status: "accepted" },
         {
@@ -188,6 +201,7 @@ export const darDeBaja = async (req, res) => {
         }
       );
 
+      // Contar las publicaciones dadas de baja del autor.
       const publicacionesDadasDeBaja = await Post.count({
         where: {
           idUser: autor.idUser,
@@ -196,24 +210,41 @@ export const darDeBaja = async (req, res) => {
         transaction,
       });
 
+      // Desactivar la cuenta al alcanzar tres sanciones.
       if (publicacionesDadasDeBaja >= 3) {
         await autor.update(
           { active: false },
           { transaction }
         );
       }
+
+      // Crear notificación para el autor.
+      await Notification.create(
+        {
+          idUser: autor.idUser,
+          title: "Publicación dada de baja",
+          message: `Tu publicación "${post.title}" fue dada de baja por incumplir las normas de la comunidad.`,
+          link: `/publicaciones/${post.idPost}`,
+          read: false,
+        },
+        { transaction }
+      );
     });
 
     res.redirect("/moderacion");
   } catch (error) {
-    console.error("Error al dar de baja la publicación:", error);
+    console.error(
+      "Error al dar de baja la publicación:",
+      error
+    );
+
     res.status(500).send(
       "Error al dar de baja la publicación."
     );
   }
 };
 
-// Desestimar las denuncias de una publicación.
+// Desestimar las denuncias.
 export const desestimar = async (req, res) => {
   try {
     const { idPost } = req.params;
@@ -257,7 +288,11 @@ export const desestimar = async (req, res) => {
 
     res.redirect("/moderacion");
   } catch (error) {
-    console.error("Error al desestimar las denuncias:", error);
+    console.error(
+      "Error al desestimar las denuncias:",
+      error
+    );
+
     res.status(500).send(
       "Error al desestimar las denuncias."
     );
