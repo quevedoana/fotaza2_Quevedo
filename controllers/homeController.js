@@ -1,13 +1,36 @@
-import { User, Post, Photo, Rating } from "../models/index.js";
+
+import {
+  User,
+  Post,
+  Photo,
+  Rating,
+  Report,
+  Tag,
+} from "../models/index.js";
+
 import sequelize from "../db/config.js";
 
-// Prepara las publicaciones, sus imágenes y sus valoraciones
-const prepararPublicaciones = (posts) => {
+// Prepara las publicaciones, imágenes y valoraciones.
+const prepararPublicaciones = async (posts) => {
+  const denunciasPendientes = await Report.findAll({
+    where: {
+      status: "pending",
+    },
+    attributes: ["idPost"],
+  });
+
+  const publicacionesEnRevision = new Set(
+    denunciasPendientes.map((report) => Number(report.idPost))
+  );
+
   return posts.map((post) => {
     const data = post.toJSON();
 
     let sumaRatings = 0;
     let cantidadRatings = 0;
+
+    data.Photos = data.Photos || [];
+    data.Tags = data.Tags || [];
 
     data.Photos.forEach((foto) => {
       const valoraciones = foto.Ratings || [];
@@ -29,6 +52,10 @@ const prepararPublicaciones = (posts) => {
 
     data.cantidadValoraciones = cantidadRatings;
 
+    data.enRevision = publicacionesEnRevision.has(
+      Number(data.idPost)
+    );
+
     data.portada =
       data.Photos.length > 0 && data.Photos[0].photo
         ? `data:image/jpeg;base64,${Buffer.from(
@@ -40,7 +67,7 @@ const prepararPublicaciones = (posts) => {
   });
 };
 
-// Relaciones necesarias para traer las publicaciones
+// Relaciones necesarias para traer las publicaciones.
 const incluirDatos = () => [
   {
     model: Photo,
@@ -56,27 +83,39 @@ const incluirDatos = () => [
     model: User,
     as: "Author",
   },
+  {
+    model: Tag,
+    as: "Tags",
+  },
 ];
 
+// Página principal.
 export const index = async (req, res) => {
   try {
     let posts = [];
 
-    // Visitantes sin sesión
+    // Solamente publicaciones activas.
+    const filtroActivas = {
+      active: true,
+    };
+
+    // Visitantes sin sesión.
     if (!req.session.user) {
       posts = await Post.findAll({
+        where: filtroActivas,
         include: incluirDatos(),
         order: sequelize.literal("RANDOM()"),
         limit: 12,
       });
 
       return res.render("index", {
-        posts: prepararPublicaciones(posts),
+        posts: await prepararPublicaciones(posts),
         feed: false,
+        siguePersonas: false,
       });
     }
 
-    // Obtener las personas que sigue el usuario
+    // Obtener las personas que sigue el usuario.
     const usuario = await User.findByPk(
       req.session.user.idUser,
       {
@@ -94,15 +133,19 @@ export const index = async (req, res) => {
       : [];
 
     if (idsSeguidos.length > 0) {
+      // Feed de publicaciones activas de personas seguidas.
       posts = await Post.findAll({
         where: {
+          ...filtroActivas,
           idUser: idsSeguidos,
         },
         include: incluirDatos(),
         order: [["createdAt", "DESC"]],
       });
     } else {
+      // Explorar publicaciones activas aleatorias.
       posts = await Post.findAll({
+        where: filtroActivas,
         include: incluirDatos(),
         order: sequelize.literal("RANDOM()"),
         limit: 12,
@@ -110,7 +153,7 @@ export const index = async (req, res) => {
     }
 
     res.render("index", {
-      posts: prepararPublicaciones(posts),
+      posts: await prepararPublicaciones(posts),
       feed: true,
       siguePersonas: idsSeguidos.length > 0,
     });

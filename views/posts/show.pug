@@ -34,6 +34,40 @@ block content
               |  / #{post.Photos.length}
 
         div.p-6
+
+          //- AUTOR Y SEGUIMIENTO
+          if post.Author
+            div.flex.flex-wrap.items-center.justify-between.gap-3.mb-5
+              div
+                p.text-gray-400.text-xs.mb-1 Publicado por
+                a.text-indigo-400.font-semibold(
+                  href='/perfil/' + post.Author.idUser
+                  class='hover:text-indigo-300'
+                )
+                  | @#{post.Author.userName}
+
+              if puedeSeguir
+                if yaLoSigo
+                  form(
+                    action='/perfil/' + post.Author.idUser + '/dejar-seguir'
+                    method='POST'
+                  )
+                    button.border.border-indigo-500.text-indigo-300.rounded-lg.px-4.py-2.text-sm(
+                      type='submit'
+                      class='hover:bg-gray-700'
+                    )
+                      | Dejar de seguir
+                else
+                  form(
+                    action='/perfil/' + post.Author.idUser + '/seguir'
+                    method='POST'
+                  )
+                    button.bg-indigo-600.text-white.rounded-lg.px-4.py-2.text-sm(
+                      type='submit'
+                      class='hover:bg-indigo-700'
+                    )
+                      | Seguir
+
           h1.text-white.text-2xl.font-bold.mb-4= post.title
 
           if post.description
@@ -43,7 +77,10 @@ block content
           if post.Tags && post.Tags.length > 0
             div.flex.flex-wrap.gap-2.mb-4
               each tag in post.Tags
-                span.bg-gray-700.text-indigo-400.text-sm.px-3.py-1.rounded-full
+                a.bg-gray-700.text-indigo-400.text-sm.px-3.py-1.rounded-full(
+                  href='/etiquetas/' + encodeURIComponent(tag.nameTag)
+                  class='hover:bg-gray-600 hover:text-indigo-300 transition-colors'
+                )
                   | ##{tag.nameTag}
 
           //- VALORACIONES
@@ -136,7 +173,7 @@ block content
                       class='hover:text-indigo-300'
                     ) iniciá sesión.
 
-              //- Solo el autor puede cerrar o abrir los comentarios
+              //- SOLO EL AUTOR PUEDE CERRAR O ABRIR COMENTARIOS
               if currentUser && Number(currentUser.idUser) === Number(post.idUser)
                 if post.Photos[0].commentsActive
                   form.mt-2(
@@ -156,7 +193,7 @@ block content
                     button.text-indigo-400.text-sm(type='submit')
                       | Abrir comentarios
 
-              //- Comentarios visibles para todos
+              //- COMENTARIOS VISIBLES PARA TODOS
               div.mt-4.space-y-2
                 if post.Photos[0].Comments && post.Photos[0].Comments.length > 0
                   each comment in post.Photos[0].Comments
@@ -229,25 +266,47 @@ block content
                   )
                     | Enviar denuncia
 
-          //- EDITAR Y ELIMINAR: solamente el autor
+          //- ACCIONES DEL AUTOR
           if currentUser && Number(currentUser.idUser) === Number(post.idUser)
-            div.flex.gap-3.mt-6
-              a.bg-indigo-600.text-gray-200.rounded.px-4.py-2(
-                href='/publicaciones/' + post.idPost + '/editar'
-                class='hover:bg-indigo-700 transition-colors'
-              )
-                | Editar
+            div.mt-6.space-y-4
 
-              form(
-                action='/publicaciones/' + post.idPost + '/eliminar'
-                method='POST'
-                onsubmit='return confirm("¿Eliminar esta publicación?")'
-              )
-                button.bg-red-600.text-gray-200.rounded.px-4.py-2(
-                  type='submit'
-                  class='hover:bg-red-700 transition-colors'
+              if tieneDenunciaPendiente
+                div.flex.gap-3.items-start.bg-yellow-900/30.border.border-yellow-700/60.rounded-xl.p-4
+                  div.text-yellow-400.text-xl
+                    | ⚠
+                  div
+                    p.text-yellow-300.font-semibold.mb-1
+                      | Publicación bajo revisión
+                    p.text-yellow-100/80.text-sm.leading-relaxed
+                      | Esta publicación recibió una denuncia y está siendo revisada por el equipo de moderación. Mientras dure la revisión, no podrás editar su contenido.
+                    p.text-yellow-100/60.text-xs.mt-2
+                      | La edición volverá a habilitarse si las denuncias son desestimadas.
+
+              if !post.active
+                div.bg-red-900/30.border.border-red-700/60.rounded-xl.p-4
+                  p.text-red-300.font-semibold
+                    | Publicación dada de baja
+                  p.text-red-100/80.text-sm.mt-1
+                    | Esta publicación fue retirada por el equipo de moderación.
+
+              div.flex.gap-3
+                if puedeEditar
+                  a.bg-indigo-600.text-gray-200.rounded-xl.px-4.py-2(
+                    href='/publicaciones/' + post.idPost + '/editar'
+                    class='hover:bg-indigo-700 transition-colors'
+                  )
+                    | Editar
+
+                form(
+                  action='/publicaciones/' + post.idPost + '/eliminar'
+                  method='POST'
+                  onsubmit='return confirm("¿Eliminar esta publicación?")'
                 )
-                  | Eliminar
+                  button.bg-red-600.text-gray-200.rounded-xl.px-4.py-2(
+                    type='submit'
+                    class='hover:bg-red-700 transition-colors'
+                  )
+                    | Eliminar
 
     else
       div.bg-red-900.text-red-200.p-4.rounded

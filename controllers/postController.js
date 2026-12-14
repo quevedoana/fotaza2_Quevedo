@@ -7,6 +7,7 @@ import {
   User,
   Rating,
   Report,
+  Follower,
 } from "../models/index.js";
 
 // Mostrar formulario de creación
@@ -111,6 +112,11 @@ export const show = async (req, res) => {
           model: Tag,
           as: "Tags",
         },
+        {
+          model: User,
+          as: "Author",
+          attributes: ["idUser", "userName", "fullName"],
+        },
       ],
     });
 
@@ -124,9 +130,12 @@ export const show = async (req, res) => {
       return res.status(404).send("Publicación no encontrada.");
     }
 
-    // Comprobar si la publicación recibió alguna denuncia.
-    const tieneDenuncia = await Report.findOne({
-      where: { idPost: post.idPost },
+    // Solamente las denuncias pendientes bloquean la edición.
+    const tieneDenunciaPendiente = await Report.findOne({
+      where: {
+        idPost: post.idPost,
+        status: "pending",
+      },
     });
 
     const esPropietario =
@@ -134,7 +143,25 @@ export const show = async (req, res) => {
       Number(post.idUser) === Number(req.session.user.idUser);
 
     const puedeEditar =
-      esPropietario && post.active && !tieneDenuncia;
+      !!esPropietario &&
+      post.active &&
+      !tieneDenunciaPendiente;
+
+    // Comprobar si el usuario sigue al autor.
+    let yaLoSigo = false;
+    let puedeSeguir = false;
+
+    if (req.session.user && !esPropietario) {
+      const relacion = await Follower.findOne({
+        where: {
+          followerId: req.session.user.idUser,
+          followeeId: post.idUser,
+        },
+      });
+
+      yaLoSigo = !!relacion;
+      puedeSeguir = true;
+    }
 
     const postData = post.toJSON();
 
@@ -153,6 +180,9 @@ export const show = async (req, res) => {
       post: postData,
       fotos: JSON.stringify(fotos),
       puedeEditar,
+      yaLoSigo,
+      puedeSeguir,
+      tieneDenunciaPendiente: !!tieneDenunciaPendiente,
     });
   } catch (err) {
     console.error("Error al mostrar publicación:", err);
@@ -188,6 +218,18 @@ export const index = async (req, res) => {
       order: [["createdAt", "DESC"]],
     });
 
+    // Obtener las publicaciones que tienen denuncias pendientes.
+    const denunciasPendientes = await Report.findAll({
+      where: {
+        status: "pending",
+      },
+      attributes: ["idPost"],
+    });
+
+    const publicacionesEnRevision = new Set(
+      denunciasPendientes.map((report) => Number(report.idPost))
+    );
+
     const postsConImagenes = posts.map((post) => {
       const data = post.toJSON();
 
@@ -211,6 +253,10 @@ export const index = async (req, res) => {
           : null;
 
       data.cantidadValoraciones = totalRatings;
+
+      data.enRevision = publicacionesEnRevision.has(
+        Number(data.idPost)
+      );
 
       data.Photos = data.Photos.map((photo) => ({
         ...photo,
@@ -258,14 +304,16 @@ export const getEditar = async (req, res) => {
       return res.status(403).send("No autorizado");
     }
 
-    // Bloquear la edición desde la primera denuncia.
-    const tieneDenuncia = await Report.findOne({
-      where: { idPost: post.idPost },
+    const tieneDenunciaPendiente = await Report.findOne({
+      where: {
+        idPost: post.idPost,
+        status: "pending",
+      },
     });
 
-    if (tieneDenuncia) {
+    if (tieneDenunciaPendiente) {
       return res.status(403).send(
-        "Esta publicación no se puede editar porque recibió una denuncia."
+        "Esta publicación está bajo revisión por una denuncia. No podés editarla hasta que moderación resuelva el caso."
       );
     }
 
@@ -321,14 +369,17 @@ export const postEditar = async (req, res) => {
       return res.status(403).send("No autorizado");
     }
 
-    // Segunda comprobación: impide guardar cambios por URL directa.
-    const tieneDenuncia = await Report.findOne({
-      where: { idPost: post.idPost },
+    // Segunda comprobación para impedir guardar por URL directa.
+    const tieneDenunciaPendiente = await Report.findOne({
+      where: {
+        idPost: post.idPost,
+        status: "pending",
+      },
     });
 
-    if (tieneDenuncia) {
+    if (tieneDenunciaPendiente) {
       return res.status(403).send(
-        "No podés modificar una publicación que recibió una denuncia."
+        "No podés modificar una publicación que está bajo revisión por una denuncia."
       );
     }
 
