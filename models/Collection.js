@@ -1,6 +1,6 @@
-import { Model, DataTypes } from "sequelize";
-import sequelize from "../db/config.js"
 
+import { Model, DataTypes } from "sequelize";
+import sequelize from "../db/config.js";
 
 class Collection extends Model {}
 
@@ -10,24 +10,31 @@ Collection.init(
       type: DataTypes.INTEGER,
       allowNull: false,
       primaryKey: true,
-      unique:true,
       autoIncrement: true,
     },
     idUser: {
       type: DataTypes.INTEGER,
       allowNull: false,
-      unique:true,
     },
     name: {
-        type:DataTypes.STRING,
-        allowNull: null,
+      type: DataTypes.STRING(50),
+      allowNull: false,
+      validate: {
+        notEmpty: {
+          msg: "El nombre de la colección es obligatorio.",
+        },
+        len: {
+          args: [1, 50],
+          msg: "El nombre debe tener entre 1 y 50 caracteres.",
+        },
+      },
     },
   },
   {
-    sequelize, 
-    tableName: 'Collections',
-    createdAt: true,
-    updatedAt: true,
-  },
+    sequelize,
+    tableName: "Collections",
+    timestamps: true,
+  }
 );
+
 export default Collection;

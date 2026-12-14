@@ -1,0 +1,83 @@
+
+extends ../layout
+
+block metadata
+  title Mis colecciones | Fotaza2
+
+block content
+  div.container.mx-auto.px-4.py-8
+
+    div.max-w-5xl.mx-auto
+
+      p.text-indigo-400.text-sm.font-semibold.uppercase.tracking-widest.mb-2
+        | Tu biblioteca
+
+      h1.text-white.text-3xl.font-bold
+        | Mis colecciones
+
+      p.text-gray-400.mt-2.mb-8
+        | Organizá y guardá publicaciones completas en tus propios álbumes.
+
+      //- FORMULARIO PARA CREAR COLECCIÓN
+      div.bg-gray-800.border.border-gray-700.rounded-2xl.p-6.mb-8
+
+        h2.text-white.text-xl.font-semibold.mb-4
+          | Crear una colección
+
+        form.flex.flex-col.gap-3(
+          action="/colecciones/crear"
+          method="POST"
+          class="sm:flex-row"
+        )
+          input.flex-1.bg-gray-900.border.border-gray-700.rounded-xl.px-4.py-3.text-white.outline-none(
+            type="text"
+            name="name"
+            maxlength="50"
+            placeholder="Nombre de la colección..."
+            required
+          )
+
+          button.bg-indigo-600.text-white.font-semibold.rounded-xl.px-6.py-3(
+            type="submit"
+            class="hover:bg-indigo-500 transition"
+          )
+            | Crear colección
+
+      //- LISTADO
+      if collections && collections.length > 0
+
+        div.grid.gap-5(class="sm:grid-cols-2 lg:grid-cols-3")
+
+          each collection in collections
+
+            a.block.bg-gray-800.border.border-gray-700.rounded-2xl.p-6.no-underline.transition(
+              href="/colecciones/" + collection.idCollection
+              class="hover:border-indigo-500 hover:-translate-y-1"
+            )
+
+              div.flex.items-center.justify-between.mb-5
+
+                div.w-12.h-12.rounded-xl.bg-indigo-900.flex.items-center.justify-center.text-2xl
+                  | ▤
+
+                span.text-gray-500.text-xs
+                  | #{collection.Posts ? collection.Posts.length : 0} publicaciones
+
+              h2.text-white.text-xl.font-semibold.break-words
+                = collection.name
+
+              p.text-gray-400.text-sm.mt-2
+                | Ver publicaciones guardadas
+
+      else
+
+        div.bg-gray-800.border.border-gray-700.rounded-2xl.p-10.text-center
+
+          div.text-5xl.mb-4
+            | ▤
+
+          h2.text-white.text-xl.font-semibold
+            | Todavía no tenés colecciones
+
+          p.text-gray-400.mt-2
+            | Creá tu primer álbum para organizar tus publicaciones favoritas.

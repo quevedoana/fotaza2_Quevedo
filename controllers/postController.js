@@ -8,6 +8,7 @@ import {
   Rating,
   Report,
   Follower,
+  Collection,
 } from "../models/index.js";
 
 // Mostrar formulario de creación
@@ -163,6 +164,19 @@ export const show = async (req, res) => {
       puedeSeguir = true;
     }
 
+    // Obtener las colecciones del usuario para permitir guardar la publicación.
+    let collections = [];
+
+    if (req.session.user) {
+      collections = await Collection.findAll({
+        where: {
+          idUser: req.session.user.idUser,
+        },
+        attributes: ["idCollection", "name"],
+        order: [["createdAt", "DESC"]],
+      });
+    }
+
     const postData = post.toJSON();
 
     postData.Photos = postData.Photos.map((photo) => ({
@@ -183,6 +197,7 @@ export const show = async (req, res) => {
       yaLoSigo,
       puedeSeguir,
       tieneDenunciaPendiente: !!tieneDenunciaPendiente,
+      collections,
     });
   } catch (err) {
     console.error("Error al mostrar publicación:", err);

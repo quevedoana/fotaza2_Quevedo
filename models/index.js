@@ -64,6 +64,32 @@ User.belongsToMany(User, {
   otherKey: "followerId",
 });
 
+// COLECCIONES Y USUARIOS
+User.hasMany(Collection, {
+  foreignKey: "idUser",
+  as: "Collections",
+});
+
+Collection.belongsTo(User, {
+  foreignKey: "idUser",
+  as: "Owner",
+});
+
+// COLECCIONES Y PUBLICACIONES
+Collection.belongsToMany(Post, {
+  through: "CollectionPosts",
+  foreignKey: "idCollection",
+  otherKey: "idPost",
+  as: "Posts",
+});
+
+Post.belongsToMany(Collection, {
+  through: "CollectionPosts",
+  foreignKey: "idPost",
+  otherKey: "idCollection",
+  as: "Collections",
+});
+
 // DENUNCIAS
 Post.hasMany(Report, { foreignKey: "idPost", as: "Reports" });
 Report.belongsTo(Post, { foreignKey: "idPost", as: "Post" });

@@ -1,0 +1,107 @@
+
+extends ../layout
+
+block metadata
+  title #{collection.name} | Fotaza2
+
+block content
+  div.container.mx-auto.px-4.py-8
+
+    div.max-w-6xl.mx-auto
+
+      a.text-indigo-400.text-sm.no-underline(
+        href="/colecciones"
+        class="hover:text-indigo-300"
+      )
+        | ← Volver a mis colecciones
+
+      div.flex.flex-col.justify-between.gap-4.mt-5.mb-8(
+        class="sm:flex-row sm:items-center"
+      )
+
+        div
+          p.text-indigo-400.text-sm.font-semibold.uppercase.tracking-widest.mb-2
+            | Mi álbum
+
+          h1.text-white.text-3xl.font-bold.break-words
+            = collection.name
+
+          p.text-gray-400.mt-2
+            | #{collection.Posts.length} publicaciones guardadas
+
+        form(
+          action="/colecciones/" + collection.idCollection + "/eliminar"
+          method="POST"
+          onsubmit="return confirm('¿Seguro que querés eliminar esta colección?');"
+        )
+          button.bg-red-600.text-white.rounded-xl.px-4.py-3.font-medium(
+            type="submit"
+            class="hover:bg-red-700 transition"
+          )
+            | Eliminar colección
+
+      div.h-px.bg-gradient-to-r.from-transparent.via-indigo-500.to-transparent.mb-8
+
+      if collection.Posts && collection.Posts.length > 0
+
+        div.grid.gap-6(class="sm:grid-cols-2 lg:grid-cols-3")
+
+          each post in collection.Posts
+
+            div.bg-gray-800.border.border-gray-700.rounded-2xl.overflow-hidden
+
+              a.block.bg-gray-950(
+                href="/publicaciones/" + post.idPost
+              )
+                if post.portada
+                  img.w-full.object-cover(
+                    src=post.portada
+                    alt=post.title
+                    style="height: 230px;"
+                    loading="lazy"
+                  )
+                else
+                  div.h-56.flex.items-center.justify-center.text-gray-500
+                    | Sin imagen
+
+              div.p-4
+
+                a.text-white.font-semibold.text-lg.no-underline.block.break-words(
+                  href="/publicaciones/" + post.idPost
+                  class="hover:text-indigo-300"
+                )
+                  = post.title
+
+                if post.description
+                  p.text-gray-400.text-sm.mt-2.line-clamp-3
+                    = post.description
+
+                form.mt-4(
+                  action="/colecciones/" + collection.idCollection + "/publicaciones/" + post.idPost + "/quitar"
+                  method="POST"
+                  onsubmit="return confirm('¿Quitar esta publicación de la colección?');"
+                )
+                  button.w-full.border.border-red-500.text-red-400.rounded-lg.py-2.text-sm(
+                    type="submit"
+                    class="hover:bg-red-500 hover:text-white transition"
+                  )
+                    | Quitar de la colección
+
+      else
+
+        div.bg-gray-800.border.border-gray-700.rounded-2xl.p-10.text-center
+
+          div.text-5xl.mb-4
+            | ▤
+
+          h2.text-white.text-xl.font-semibold
+            | Esta colección está vacía
+
+          p.text-gray-400.mt-2
+            | Cuando guardes publicaciones, aparecerán acá.
+
+          a.inline-block.mt-5.bg-indigo-600.text-white.rounded-xl.px-5.py-3.no-underline(
+            href="/publicaciones"
+            class="hover:bg-indigo-500"
+          )
+            | Explorar publicaciones
