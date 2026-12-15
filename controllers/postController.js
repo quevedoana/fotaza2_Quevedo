@@ -1,4 +1,3 @@
-
 import {
   Post,
   Photo,
@@ -23,7 +22,7 @@ const convertirImagen = (base64) => {
   }
 
   const coincidencia = base64.match(
-    /^data:image\/(jpeg|jpg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/
+    /^data:image\/(jpeg|jpg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/,
   );
 
   if (!coincidencia) {
@@ -35,7 +34,7 @@ const convertirImagen = (base64) => {
   if (
     contenido.length % 4 !== 0 ||
     !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(
-      contenido
+      contenido,
     )
   ) {
     return null;
@@ -113,7 +112,7 @@ export const postCrear = async (req, res) => {
         idUser: req.session.user.idUser,
         active: true,
       },
-      { transaction }
+      { transaction },
     );
 
     for (const imageBuffer of imagenes) {
@@ -124,7 +123,7 @@ export const postCrear = async (req, res) => {
           copyright: false,
           commentsActive: true,
         },
-        { transaction }
+        { transaction },
       );
     }
 
@@ -134,7 +133,7 @@ export const postCrear = async (req, res) => {
           etiquetas
             .split(",")
             .map((tag) => tag.trim().toLowerCase())
-            .filter((tag) => tag.length > 0)
+            .filter((tag) => tag.length > 0),
         ),
       ];
 
@@ -225,9 +224,7 @@ export const show = async (req, res) => {
       Number(post.idUser) === Number(req.session.user.idUser);
 
     const puedeEditar =
-      !!esPropietario &&
-      post.active &&
-      !tieneDenunciaPendiente;
+      !!esPropietario && post.active && !tieneDenunciaPendiente;
 
     // Comprobar si el usuario actual ya denunció esta publicación.
     let yaDenuncio = false;
@@ -281,9 +278,9 @@ export const show = async (req, res) => {
         : null,
     }));
 
-    const fotos = postData.Photos
-      .map((photo) => photo.imageSrc)
-      .filter((foto) => foto !== null);
+    const fotos = postData.Photos.map((photo) => photo.imageSrc).filter(
+      (foto) => foto !== null,
+    );
 
     return res.render("posts/show", {
       post: postData,
@@ -337,7 +334,7 @@ export const index = async (req, res) => {
     });
 
     const publicacionesEnRevision = new Set(
-      denunciasPendientes.map((report) => Number(report.idPost))
+      denunciasPendientes.map((report) => Number(report.idPost)),
     );
 
     const postsConImagenes = posts.map((post) => {
@@ -353,20 +350,16 @@ export const index = async (req, res) => {
 
         sumaRatings += ratings.reduce(
           (sum, rating) => sum + Number(rating.score),
-          0
+          0,
         );
       });
 
       data.promedioRating =
-        totalRatings > 0
-          ? (sumaRatings / totalRatings).toFixed(1)
-          : null;
+        totalRatings > 0 ? (sumaRatings / totalRatings).toFixed(1) : null;
 
       data.cantidadValoraciones = totalRatings;
 
-      data.enRevision = publicacionesEnRevision.has(
-        Number(data.idPost)
-      );
+      data.enRevision = publicacionesEnRevision.has(Number(data.idPost));
 
       data.Photos = data.Photos.map((photo) => ({
         ...photo,
@@ -422,9 +415,11 @@ export const getEditar = async (req, res) => {
     });
 
     if (tieneDenunciaPendiente) {
-      return res.status(403).send(
-        "Esta publicación está bajo revisión por una denuncia. No podés editarla hasta que moderación resuelva el caso."
-      );
+      return res
+        .status(403)
+        .send(
+          "Esta publicación está bajo revisión por una denuncia. No podés editarla hasta que moderación resuelva el caso.",
+        );
     }
 
     const postData = post.toJSON();
@@ -440,9 +435,7 @@ export const getEditar = async (req, res) => {
         : null,
     }));
 
-    const tagsString = postData.Tags
-      .map((tag) => tag.nameTag)
-      .join(", ");
+    const tagsString = postData.Tags.map((tag) => tag.nameTag).join(", ");
 
     return res.render("posts/edit", {
       title: "Editar Publicación",
@@ -466,9 +459,9 @@ export const postEditar = async (req, res) => {
   }
 
   if (tituloLimpio.length > 255) {
-    return res.status(400).send(
-      "El título no puede superar los 255 caracteres."
-    );
+    return res
+      .status(400)
+      .send("El título no puede superar los 255 caracteres.");
   }
 
   const descripcionLimpia =
@@ -500,9 +493,11 @@ export const postEditar = async (req, res) => {
     });
 
     if (tieneDenunciaPendiente) {
-      return res.status(403).send(
-        "No podés modificar una publicación que está bajo revisión por una denuncia."
-      );
+      return res
+        .status(403)
+        .send(
+          "No podés modificar una publicación que está bajo revisión por una denuncia.",
+        );
     }
 
     await post.update({
@@ -518,7 +513,7 @@ export const postEditar = async (req, res) => {
           etiquetas
             .split(",")
             .map((tag) => tag.trim().toLowerCase())
-            .filter((tag) => tag)
+            .filter((tag) => tag),
         ),
       ];
 
@@ -554,6 +549,15 @@ export const eliminar = async (req, res) => {
 
     if (Number(post.idUser) !== Number(req.session.user.idUser)) {
       return res.status(403).send("No autorizado");
+    }
+
+    const tieneDenunciaPendiente = await Report.findOne({
+      where: { idPost: post.idPost, status: "pending" },
+    });
+    if (tieneDenunciaPendiente) {
+      return res
+        .status(403)
+        .send("No podés eliminar una publicación bajo revisión.");
     }
 
     await Photo.destroy({

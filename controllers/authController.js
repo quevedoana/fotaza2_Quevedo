@@ -96,8 +96,9 @@ export const postLogin = async (req, res) => {
     }
 
     if (!user.active) {
-      return res.render("auth/login", {
-        error: "Tu cuenta se encuentra desactivada. Contactá con moderación.",
+      return res.status(403).render("auth/login", {
+        error:
+          "Tu cuenta se encuentra suspendida porque acumuló tres publicaciones dadas de baja. La reactivación debe ser evaluada y realizada por un moderador. Si considerás que se trata de un error, podés solicitar una revisión al equipo de moderación.",
       });
     }
 

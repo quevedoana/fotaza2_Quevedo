@@ -11,7 +11,7 @@ export const buscar = async (req, res) => {
       orden = "recientes"
     } = req.query;
 
-    const wherePost = {};
+    const wherePost = {active: true};
 
     if (q) {
       wherePost[Op.or] = [
