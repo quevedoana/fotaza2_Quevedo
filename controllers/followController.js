@@ -39,6 +39,8 @@ export const seguir = async (req, res) => {
       try {
         await Notification.create({
           idUser: followeeId,
+          idActor: followerId,
+          type: "follow",
           title: "Nuevo seguidor",
           message: `@${req.session.user.userName} comenzó a seguirte.`,
           link: `/perfil/${followerId}`,

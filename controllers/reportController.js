@@ -132,7 +132,6 @@ export const crear = async (req, res) => {
       );
     }
 
-    // Consultamos todas las denuncias anteriores.
     const denunciasAnteriores = await Report.findAll({
       where: {
         idPost: Number(idPost),
@@ -149,13 +148,11 @@ export const crear = async (req, res) => {
     const cantidadDenunciantesAnterior =
       denunciantesAnteriores.size;
 
-    // Comprobamos si ya había alguna denuncia pendiente.
     const habiaDenunciasPendientes =
       denunciasAnteriores.some(
         (report) => report.status === "pending"
       );
 
-    // Registramos la nueva denuncia.
     await Report.create({
       idPost: Number(idPost),
       idUser,
@@ -164,14 +161,15 @@ export const crear = async (req, res) => {
       status: "pending",
     });
 
-    // Notificar al autor cuando comienza un nuevo período
-    // de revisión de su publicación.
+    // Notificar al autor cuando comienza un nuevo período de revisión.
     if (!habiaDenunciasPendientes) {
       try {
         await Notification.create({
           idUser: post.idUser,
+          idActor: idUser,
+          type: "report",
           title: "Tu publicación recibió una denuncia",
-          message: `Tu publicación "${post.title}" recibió una denuncia. Mientras haya denuncias pendientes, no podrás editarla.`,
+          message: `@${req.session.user.userName} denunció tu publicación "${post.title}". Mientras haya denuncias pendientes, no podrás editarla.`,
           link: `/publicaciones/${post.idPost}`,
           read: false,
         });
@@ -183,13 +181,9 @@ export const crear = async (req, res) => {
       }
     }
 
-    // Comprobar si esta denuncia hizo que la publicación
-    // alcanzara el mínimo de cuatro denunciantes diferentes.
     const alcanzaElMinimo =
       cantidadDenunciantesAnterior + 1 >= MIN_DENUNCIAS;
 
-    // Notificar a los moderadores si se alcanza el mínimo
-    // por primera vez o si comienza una nueva revisión.
     const debeNotificarModeradores =
       alcanzaElMinimo &&
       (
@@ -211,6 +205,8 @@ export const crear = async (req, res) => {
           const notificaciones = moderadores.map(
             (moderador) => ({
               idUser: moderador.idUser,
+              idActor: idUser,
+              type: "moderation",
               title: "Nueva publicación para revisar",
               message: `La publicación "${post.title}" alcanzó cuatro denunciantes diferentes y necesita revisión.`,
               link: "/moderacion",
@@ -248,6 +244,7 @@ export const crear = async (req, res) => {
 export const darDeBaja = async (req, res) => {
   try {
     const { idPost } = req.params;
+    const idModerador = Number(req.session.user.idUser);
 
     const post = await Post.findByPk(idPost);
 
@@ -332,6 +329,8 @@ export const darDeBaja = async (req, res) => {
       await Notification.create(
         {
           idUser: autor.idUser,
+          idActor: idModerador,
+          type: "post_removed",
           title: "Publicación dada de baja",
           message: `Tu publicación "${post.title}" fue dada de baja por incumplir las normas de la comunidad.`,
           link: `/publicaciones/${post.idPost}`,

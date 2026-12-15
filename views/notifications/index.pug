@@ -1,3 +1,4 @@
+
 extends ../layout
 
 block content
@@ -6,6 +7,8 @@ block content
       div
         h1.text-white.text-3xl.font-bold Notificaciones
         p.text-gray-400.mt-2 Novedades y avisos de tu cuenta.
+        p.text-gray-500.text-sm.mt-1
+          | #{totalNotificaciones} notificaciones en total
 
       if noLeidas > 0
         span.bg-indigo-900.text-indigo-200.px-4.py-2.rounded-lg.text-sm
@@ -29,28 +32,67 @@ block content
           )
             div.flex.justify-between.items-start.gap-3
               div.flex-1
-                div.flex.items-center.gap-2.mb-2
+                div.flex.flex-wrap.items-center.gap-2.mb-2
                   if !notification.read
                     span.w-2.h-2.rounded-full.bg-indigo-400
 
-                  h2.text-white.font-semibold
-                    | #{notification.title}
+                  span.text-indigo-300.text-xs.font-semibold.uppercase
+                    | #{notification.tipoTexto}
+
+                h2.text-white.font-semibold.mb-2
+                  | #{notification.title}
 
                 p.text-gray-300.text-sm
                   | #{notification.message}
 
-                p.text-gray-500.text-xs.mt-3
-                  | #{new Date(notification.createdAt).toLocaleString()}
+                
+
+                p.text-gray-500.text-xs.mt-1
+                  | #{new Date(notification.createdAt).toLocaleString("es-AR")}
+
+                if notification.link
+                  a.inline-block.mt-3.text-indigo-400.text-sm(
+                    href=notification.link
+                    class="hover:text-indigo-300"
+                  ) Ver contenido relacionado →
 
               if !notification.read
                 form(
                   action=`/notificaciones/${notification.idNotification}/leer`
                   method="POST"
                 )
+                  input(
+                    type="hidden"
+                    name="page"
+                    value=paginaActual
+                  )
                   button.text-indigo-300.text-xs(
                     type="submit"
                     class="hover:text-white"
                   ) Marcar leída
+
+      if totalPaginas > 1
+        div.flex.flex-wrap.justify-center.items-center.gap-2.mt-8
+          if paginaActual > 1
+            a.px-4.py-2.rounded-lg.bg-gray-700.text-white(
+              href=`/notificaciones?page=${paginaActual - 1}`
+              class="hover:bg-gray-600"
+            ) ← Anterior
+          else
+            span.px-4.py-2.rounded-lg.bg-gray-800.text-gray-500
+              | ← Anterior
+
+          span.text-gray-300.text-sm.px-2
+            | Página #{paginaActual} de #{totalPaginas}
+
+          if paginaActual < totalPaginas
+            a.px-4.py-2.rounded-lg.bg-gray-700.text-white(
+              href=`/notificaciones?page=${paginaActual + 1}`
+              class="hover:bg-gray-600"
+            ) Siguiente →
+          else
+            span.px-4.py-2.rounded-lg.bg-gray-800.text-gray-500
+              | Siguiente →
 
     else
       div.bg-gray-800.border.border-gray-700.rounded-xl.p-10.text-center

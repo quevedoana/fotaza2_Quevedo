@@ -97,7 +97,10 @@ Report.belongsTo(Post, { foreignKey: "idPost", as: "Post" });
 User.hasMany(Report, { foreignKey: "idUser", as: "Reports" });
 Report.belongsTo(User, { foreignKey: "idUser", as: "Reporter" });
 
-// NOTIFICACIONES
+
+ // NOTIFICACIONES
+
+// Usuario que recibe la notificación.
 User.hasMany(Notification, {
   foreignKey: "idUser",
   as: "Notifications",
@@ -107,6 +110,18 @@ Notification.belongsTo(User, {
   foreignKey: "idUser",
   as: "User",
 });
+
+// Usuario que genera la acción.
+User.hasMany(Notification, {
+  foreignKey: "idActor",
+  as: "NotificationsGenerated",
+});
+
+Notification.belongsTo(User, {
+  foreignKey: "idActor",
+  as: "Actor",
+});
+
 
 // CONEXIÓN
 export async function connectDatabase() {

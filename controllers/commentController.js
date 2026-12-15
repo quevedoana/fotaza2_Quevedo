@@ -44,6 +44,8 @@ export const agregar = async (req, res) => {
       try {
         await Notification.create({
           idUser: idAutor,
+          idActor: idUser,
+          type: "comment",
           title: "Nuevo comentario",
           message: `@${req.session.user.userName} comentó tu publicación "${foto.Post.title}".`,
           link: `/publicaciones/${idPost}`,

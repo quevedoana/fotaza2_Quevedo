@@ -72,6 +72,8 @@ export const valorar = async (req, res) => {
       try {
         await Notification.create({
           idUser: idAutor,
+          idActor: idUser,
+          type: "rating",
           title: "Nueva valoración",
           message: `@${req.session.user.userName} valoró una imagen de tu publicación "${foto.Post.title}" con ${score} estrellas.`,
           link: `/publicaciones/${idPost}`,

@@ -8,8 +8,14 @@ block content
         h1.text-white.text-3xl.font-bold Panel de moderación
         p.text-gray-400.mt-2 Revisá las publicaciones denunciadas por la comunidad.
 
-      div.bg-purple-900.text-purple-200.px-4.py-2.rounded-lg.text-sm.font-semibold
-        | #{posts.length} publicaciones pendientes
+      div.flex.flex-wrap.items-center.gap-3
+        div.bg-purple-900.text-purple-200.px-4.py-2.rounded-lg.text-sm.font-semibold
+          | #{posts.length} publicaciones pendientes
+
+        a.bg-amber-700.text-white.px-4.py-2.rounded-lg.text-sm.font-semibold(
+          href="/moderacion/usuarios-suspendidos"
+          class="hover:bg-amber-600"
+        ) Usuarios suspendidos
 
     if posts && posts.length > 0
       div.space-y-6

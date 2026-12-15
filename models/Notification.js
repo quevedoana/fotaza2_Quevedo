@@ -16,6 +16,22 @@ Notification.init(
       type: DataTypes.INTEGER,
       allowNull: false,
     },
+    idActor: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+    },
+    type: {
+      type: DataTypes.ENUM(
+        "comment",
+        "rating",
+        "follow",
+        "report",
+        "post_removed",
+        "moderation",
+        "legacy"
+      ),
+      allowNull: false,
+    },
     title: {
       type: DataTypes.STRING,
       allowNull: false,

@@ -1,0 +1,73 @@
+
+extends ../layout
+
+block content
+  div.container.mx-auto.px-4.py-8.max-w-6xl
+    div.flex.flex-wrap.justify-between.items-center.gap-4.mb-8
+      div
+        h1.text-white.text-3xl.font-bold Usuarios suspendidos
+        p.text-gray-400.mt-2
+          | Cuentas desactivadas por acumular tres publicaciones dadas de baja.
+
+      a(
+        href="/moderacion"
+        class="bg-gray-700 hover:bg-gray-600 text-white px-4 py-2 rounded-lg text-sm"
+      ) Volver a moderación
+
+    if usuarios.length > 0
+      div.space-y-5
+        each usuario in usuarios
+          div.bg-gray-800.border.border-gray-700.rounded-xl.p-5
+            div.flex.flex-wrap.justify-between.items-start.gap-4
+              div.flex-1
+                h2.text-white.text-xl.font-semibold
+                  | @#{usuario.userName}
+
+                if usuario.fullName
+                  p.text-gray-300.text-sm.mt-1
+                    | #{usuario.fullName}
+
+                p.text-gray-400.text-sm.mt-2
+                  | #{usuario.email}
+
+                p.text-gray-500.text-xs.mt-1
+                  | Cuenta creada: #{new Date(usuario.createdAt).toLocaleDateString("es-AR")}
+
+              div.text-center.bg-red-950.border.border-red-800.rounded-lg.p-3
+                p.text-red-300.text-2xl.font-bold
+                  | #{usuario.cantidadPublicacionesDadasDeBaja}
+                p.text-red-200.text-xs
+                  | Publicaciones dadas de baja
+
+            if usuario.Posts.length > 0
+              div.mt-5.border-t.border-gray-700.pt-4
+                h3.text-gray-300.font-semibold.text-sm.mb-3
+                  | Historial de publicaciones dadas de baja
+
+                div.space-y-2
+                  each publicacion in usuario.Posts
+                    div.bg-gray-900.rounded-lg.p-3
+                      p.text-white.text-sm.font-medium
+                        | #{publicacion.title || "Publicación sin título"}
+
+                      p.text-gray-500.text-xs.mt-1
+                        | Fecha: #{new Date(publicacion.createdAt).toLocaleDateString("es-AR")}
+
+            div.flex.justify-end.mt-5
+              form(
+                action=`/moderacion/usuarios/${usuario.idUser}/reactivar`
+                method="POST"
+                onsubmit="return confirm('¿Estás seguro de que querés reactivar esta cuenta?')"
+              )
+                button(
+                  type="submit"
+                  class="bg-green-700 hover:bg-green-600 text-white font-semibold px-5 py-2 rounded-lg text-sm"
+                ) Reactivar cuenta
+
+    else
+      div.bg-gray-800.border.border-gray-700.rounded-xl.p-10.text-center
+        div.text-4xl.mb-4 ✓
+        h2.text-white.text-xl.font-semibold.mb-2
+          | No hay usuarios suspendidos
+        p.text-gray-400.text-sm
+          | Todas las cuentas se encuentran activas.
