@@ -255,9 +255,13 @@ block content
                       | Abrir comentarios
 
               //- COMENTARIOS VISIBLES PARA TODOS
-              div.mt-4.space-y-2
+              div.mt-4.space-y-3
                 if post.Photos[0].Comments && post.Photos[0].Comments.length > 0
                   each comment in post.Photos[0].Comments
+                    - const denunciasComentario = comment.Reports || []
+                    - const soyAutorComentario = currentUser && comment.Author && Number(currentUser.idUser) === Number(comment.Author.idUser)
+                    - const yaDenuncieComentario = currentUser && denunciasComentario.some(denuncia => Number(denuncia.idUser) === Number(currentUser.idUser))
+
                     div.bg-gray-700.rounded.px-3.py-3
                       div.flex.items-center.justify-between.mb-2
                         if comment.Author
@@ -275,6 +279,87 @@ block content
 
                       p.text-white.text-sm
                         = comment.description
+
+                      //- EL AUTOR DEL COMENTARIO PUEDE VER LAS DENUNCIAS Y ELIMINARLO
+                      if soyAutorComentario && denunciasComentario.length > 0
+                        div.mt-3.border-t.border-gray-600.pt-3
+                          p.text-amber-300.text-sm.font-semibold.mb-2
+                            | Este comentario recibió #{denunciasComentario.length} denuncia(s).
+
+                          each denuncia in denunciasComentario
+                            div.bg-gray-800.rounded.p-2.mb-2
+                              p.text-gray-300.text-xs
+                                | Motivo: #{denuncia.reason}
+                              if denuncia.description
+                                p.text-gray-400.text-xs.mt-1
+                                  | Detalle: #{denuncia.description}
+                              if denuncia.Reporter
+                                p.text-gray-500.text-xs.mt-1
+                                  | Denunciado por: @#{denuncia.Reporter.userName}
+
+                          form(
+                            action='/publicaciones/' + post.idPost + '/comentarios/' + comment.idComment + '/eliminar-denunciado'
+                            method='POST'
+                            onsubmit='return confirm("¿Querés eliminar este comentario denunciado?")'
+                          )
+                            button.bg-red-700.text-white.text-xs.rounded.px-3.py-2(
+                              type='submit'
+                              class='hover:bg-red-600'
+                            )
+                              | Eliminar comentario denunciado
+
+                      //- LOS DEMÁS USUARIOS PUEDEN DENUNCIAR EL COMENTARIO
+                      else if currentUser && !soyAutorComentario
+                        if yaDenuncieComentario
+                          p.text-green-400.text-xs.mt-3
+                            | ✓ Ya denunciaste este comentario.
+                        else
+                          details.mt-3
+                            summary.text-red-400.text-xs.cursor-pointer(
+                              class='hover:text-red-300'
+                            )
+                              | Denunciar comentario
+
+                            form.mt-3(
+                              action='/publicaciones/' + post.idPost + '/comentarios/' + comment.idComment + '/denunciar'
+                              method='POST'
+                            )
+                              label.block.text-gray-300.text-xs.mb-2(
+                                for='motivoComentario-' + comment.idComment
+                              )
+                                | Motivo de la denuncia
+
+                              select.w-full.bg-gray-800.text-white.text-sm.rounded.px-3.py-2.mb-2(
+                                id='motivoComentario-' + comment.idComment
+                                name='reason'
+                                required
+                              )
+                                option(value='') Seleccioná un motivo
+                                option(value='Contenido inapropiado') Contenido inapropiado
+                                option(value='Acoso o violencia') Acoso o violencia
+                                option(value='Spam o publicidad') Spam o publicidad
+                                option(value='Insultos u ofensas') Insultos u ofensas
+                                option(value='Otro') Otro
+
+                              label.block.text-gray-300.text-xs.mb-2(
+                                for='detalleComentario-' + comment.idComment
+                              )
+                                | Descripción adicional (opcional)
+
+                              textarea.w-full.bg-gray-800.text-white.text-sm.rounded.px-3.py-2(
+                                id='detalleComentario-' + comment.idComment
+                                name='description'
+                                rows='2'
+                                maxlength='1000'
+                                placeholder='Contanos qué ocurrió...'
+                              )
+
+                              button.mt-2.bg-red-700.text-white.text-xs.rounded.px-3.py-2(
+                                type='submit'
+                                onclick='return confirm("¿Querés denunciar este comentario?")'
+                                class='hover:bg-red-600'
+                              )
+                                | Enviar denuncia
                 else
                   p.text-gray-500.text-sm
                     | Todavía no hay comentarios.
@@ -379,7 +464,7 @@ block content
                   )
                     button.bg-red-600.text-gray-200.rounded-xl.px-4.py-2(
                       type='submit'
-                    c lass='hover:bg-red-700 transition-colors'
+                      class='hover:bg-red-700 transition-colors'
                     )
                       | Eliminar
 

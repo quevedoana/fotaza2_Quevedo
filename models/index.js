@@ -3,6 +3,7 @@ import sequelize from "../db/config.js";
 import User from "./User.js";
 import Post from "./Post.js";
 import Comment from "./Comment.js";
+import CommentReport from "./CommentReport.js";
 import Follower from "./Follower.js";
 import Collection from "./Collection.js";
 import Interest from "./Interest.js";
@@ -41,6 +42,27 @@ Comment.belongsTo(Photo, { foreignKey: "idPhoto", as: "Photo" });
 
 User.hasMany(Comment, { foreignKey: "idUser", as: "Comments" });
 Comment.belongsTo(User, { foreignKey: "idUser", as: "Author" });
+
+// DENUNCIAS DE COMENTARIOS
+Comment.hasMany(CommentReport, {
+  foreignKey: "idComment",
+  as: "Reports",
+});
+
+CommentReport.belongsTo(Comment, {
+  foreignKey: "idComment",
+  as: "Comment",
+});
+
+User.hasMany(CommentReport, {
+  foreignKey: "idUser",
+  as: "CommentReportsMade",
+});
+
+CommentReport.belongsTo(User, {
+  foreignKey: "idUser",
+  as: "Reporter",
+});
 
 // FOTOS Y VALORACIONES
 Photo.hasMany(Rating, { foreignKey: "idPhoto", as: "Ratings" });
@@ -90,17 +112,14 @@ Post.belongsToMany(Collection, {
   as: "Collections",
 });
 
-// DENUNCIAS
+// DENUNCIAS DE PUBLICACIONES
 Post.hasMany(Report, { foreignKey: "idPost", as: "Reports" });
 Report.belongsTo(Post, { foreignKey: "idPost", as: "Post" });
 
 User.hasMany(Report, { foreignKey: "idUser", as: "Reports" });
 Report.belongsTo(User, { foreignKey: "idUser", as: "Reporter" });
 
-
- // NOTIFICACIONES
-
-// Usuario que recibe la notificación.
+// NOTIFICACIONES
 User.hasMany(Notification, {
   foreignKey: "idUser",
   as: "Notifications",
@@ -111,7 +130,6 @@ Notification.belongsTo(User, {
   as: "User",
 });
 
-// Usuario que genera la acción.
 User.hasMany(Notification, {
   foreignKey: "idActor",
   as: "NotificationsGenerated",
@@ -121,7 +139,6 @@ Notification.belongsTo(User, {
   foreignKey: "idActor",
   as: "Actor",
 });
-
 
 // CONEXIÓN
 export async function connectDatabase() {
@@ -136,6 +153,7 @@ export {
   User,
   Post,
   Comment,
+  CommentReport,
   Follower,
   Collection,
   Interest,

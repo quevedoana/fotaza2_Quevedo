@@ -1,3 +1,4 @@
+
 import express from "express";
 import * as postController from "../controllers/postController.js";
 import * as commentController from "../controllers/commentController.js";
@@ -23,26 +24,40 @@ router.post("/:id/eliminar", authMiddleware, postController.eliminar);
 router.post(
   "/:idPost/fotos/:idPhoto/comentarios",
   authMiddleware,
-  commentController.agregar,
+  commentController.agregar
 );
 
 router.post(
   "/:idPost/fotos/:idPhoto/comentarios/cerrar",
   authMiddleware,
-  commentController.cerrar,
+  commentController.cerrar
 );
 
 router.post(
   "/:idPost/fotos/:idPhoto/comentarios/abrir",
   authMiddleware,
-  commentController.abrir,
+  commentController.abrir
+);
+
+// Denunciar un comentario
+router.post(
+  "/:idPost/comentarios/:idComment/denunciar",
+  authMiddleware,
+  commentController.denunciar
+);
+
+// Eliminar un comentario que recibió denuncias
+router.post(
+  "/:idPost/comentarios/:idComment/eliminar-denunciado",
+  authMiddleware,
+  commentController.eliminarDenunciado
 );
 
 // Valoraciones
 router.post(
   "/:idPost/fotos/:idPhoto/rating",
   authMiddleware,
-  ratingController.valorar,
+  ratingController.valorar
 );
 
 export default router;

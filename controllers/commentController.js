@@ -1,6 +1,7 @@
 
 import {
   Comment,
+  CommentReport,
   Photo,
   Post,
   Notification,
@@ -11,6 +12,17 @@ const buscarFoto = (idPhoto) =>
     include: [{ model: Post, as: "Post" }],
   });
 
+const buscarComentario = (idComment) =>
+  Comment.findByPk(idComment, {
+    include: [
+      {
+        model: Photo,
+        as: "Photo",
+        include: [{ model: Post, as: "Post" }],
+      },
+    ],
+  });
+
 export const agregar = async (req, res) => {
   const { idPost, idPhoto } = req.params;
   const description = req.body.description?.trim().slice(0, 255);
@@ -18,7 +30,6 @@ export const agregar = async (req, res) => {
   try {
     const foto = await buscarFoto(idPhoto);
 
-    // Verificar que la foto exista y pertenezca a la publicación indicada.
     if (
       !foto ||
       !foto.Post ||
@@ -39,7 +50,6 @@ export const agregar = async (req, res) => {
       idPhoto: foto.idPhoto,
     });
 
-    // Notificar al autor cuando otra persona comenta su publicación.
     if (idUser !== idAutor) {
       try {
         await Notification.create({
@@ -62,6 +72,101 @@ export const agregar = async (req, res) => {
     return res.redirect(`/publicaciones/${idPost}`);
   } catch (err) {
     console.error("Error al agregar comentario:", err);
+    return res.redirect(`/publicaciones/${idPost}`);
+  }
+};
+
+// Denunciar un comentario.
+export const denunciar = async (req, res) => {
+  const { idPost, idComment } = req.params;
+  const idUser = Number(req.session.user.idUser);
+  const reason = req.body.reason?.trim();
+  const description = req.body.description?.trim() || null;
+
+  try {
+    const comment = await buscarComentario(idComment);
+
+    if (
+      !comment ||
+      !comment.Photo ||
+      !comment.Photo.Post ||
+      String(comment.Photo.Post.idPost) !== String(idPost) ||
+      !comment.Photo.Post.active
+    ) {
+      return res.redirect(`/publicaciones/${idPost}`);
+    }
+
+    // No se puede denunciar un comentario propio.
+    if (Number(comment.idUser) === idUser) {
+      return res.redirect(`/publicaciones/${idPost}`);
+    }
+
+    if (!reason) {
+      return res.redirect(`/publicaciones/${idPost}`);
+    }
+
+    const denunciaExistente = await CommentReport.findOne({
+      where: {
+        idComment: comment.idComment,
+        idUser,
+      },
+    });
+
+    if (denunciaExistente) {
+      return res.redirect(`/publicaciones/${idPost}`);
+    }
+
+    await CommentReport.create({
+      idComment: comment.idComment,
+      idUser,
+      reason: reason.slice(0, 255),
+      description: description ? description.slice(0, 1000) : null,
+      status: "pending",
+    });
+
+    return res.redirect(`/publicaciones/${idPost}`);
+  } catch (err) {
+    console.error("Error al denunciar comentario:", err);
+    return res.redirect(`/publicaciones/${idPost}`);
+  }
+};
+
+// El autor puede eliminar su comentario si recibió al menos una denuncia.
+export const eliminarDenunciado = async (req, res) => {
+  const { idPost, idComment } = req.params;
+  const idUser = Number(req.session.user.idUser);
+
+  try {
+    const comment = await buscarComentario(idComment);
+
+    if (
+      !comment ||
+      !comment.Photo ||
+      !comment.Photo.Post ||
+      String(comment.Photo.Post.idPost) !== String(idPost)
+    ) {
+      return res.redirect(`/publicaciones/${idPost}`);
+    }
+
+    if (Number(comment.idUser) !== idUser) {
+      return res.status(403).send("No estás autorizado para eliminar este comentario.");
+    }
+
+    const tieneDenuncias = await CommentReport.count({
+      where: {
+        idComment: comment.idComment,
+      },
+    });
+
+    if (tieneDenuncias === 0) {
+      return res.redirect(`/publicaciones/${idPost}`);
+    }
+
+    await comment.destroy();
+
+    return res.redirect(`/publicaciones/${idPost}`);
+  } catch (err) {
+    console.error("Error al eliminar comentario denunciado:", err);
     return res.redirect(`/publicaciones/${idPost}`);
   }
 };

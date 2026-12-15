@@ -1,8 +1,10 @@
+
 import {
   Post,
   Photo,
   Tag,
   Comment,
+  CommentReport,
   User,
   Rating,
   Report,
@@ -180,6 +182,17 @@ export const show = async (req, res) => {
                   model: User,
                   as: "Author",
                   attributes: ["idUser", "userName"],
+                },
+                {
+                  model: CommentReport,
+                  as: "Reports",
+                  include: [
+                    {
+                      model: User,
+                      as: "Reporter",
+                      attributes: ["idUser", "userName"],
+                    },
+                  ],
                 },
               ],
             },
@@ -554,6 +567,7 @@ export const eliminar = async (req, res) => {
     const tieneDenunciaPendiente = await Report.findOne({
       where: { idPost: post.idPost, status: "pending" },
     });
+
     if (tieneDenunciaPendiente) {
       return res
         .status(403)
