@@ -285,47 +285,51 @@ block content
           //- DENUNCIAR PUBLICACIÓN
           if currentUser && Number(currentUser.idUser) !== Number(post.idUser)
             div.mt-6.bg-gray-700.rounded-lg.p-4
-              h3.text-white.text-lg.font-semibold.mb-3
-                | ¿Encontraste algo inapropiado?
+              if yaDenuncio
+                p.text-green-400.text-sm.font-medium
+                  | ✓ Ya denunciaste esta publicación.
+              else
+                h3.text-white.text-lg.font-semibold.mb-3
+                  | ¿Encontraste algo inapropiado?
 
-              details
-                summary.text-red-400.cursor-pointer(class='hover:text-red-300')
-                  | Denunciar publicación
+                details
+                  summary.text-red-400.cursor-pointer(class='hover:text-red-300')
+                    | Denunciar publicación
 
-                form.mt-4(
-                  action='/publicaciones/' + post.idPost + '/denunciar'
-                  method='POST'
-                )
-                  label.block.text-gray-300.text-sm.mb-2(for='reason')
-                    | Motivo de la denuncia
-
-                  select#reason.w-full.bg-gray-800.text-white.rounded.px-3.py-2.mb-3(
-                    name='reason'
-                    required
+                  form.mt-4(
+                    action='/publicaciones/' + post.idPost + '/denunciar'
+                    method='POST'
                   )
-                    option(value='') Seleccioná un motivo
-                    option(value='Contenido inapropiado') Contenido inapropiado
-                    option(value='Acoso o violencia') Acoso o violencia
-                    option(value='Spam o publicidad') Spam o publicidad
-                    option(value='Suplantación de identidad') Suplantación de identidad
-                    option(value='Otro') Otro
+                    label.block.text-gray-300.text-sm.mb-2(for='reason')
+                      | Motivo de la denuncia
 
-                  label.block.text-gray-300.text-sm.mb-2(for='description')
-                    | Descripción adicional (opcional)
+                    select#reason.w-full.bg-gray-800.text-white.rounded.px-3.py-2.mb-3(
+                      name='reason'
+                      required
+                    )
+                      option(value='') Seleccioná un motivo
+                      option(value='Contenido inapropiado') Contenido inapropiado
+                      option(value='Acoso o violencia') Acoso o violencia
+                      option(value='Spam o publicidad') Spam o publicidad
+                      option(value='Suplantación de identidad') Suplantación de identidad
+                      option(value='Otro') Otro
 
-                  textarea#description.w-full.bg-gray-800.text-white.rounded.px-3.py-2(
-                    name='description'
-                    rows='3'
-                    maxlength='1000'
-                    placeholder='Contanos por qué querés denunciar esta publicación...'
-                  )
+                    label.block.text-gray-300.text-sm.mb-2(for='description')
+                      | Descripción adicional (opcional)
 
-                  button.mt-3.bg-red-700.text-white.rounded.px-4.py-2(
-                    type='submit'
-                    onclick='return confirm("¿Estás seguro de que querés denunciar esta publicación?")'
-                    class='hover:bg-red-600'
-                  )
-                    | Enviar denuncia
+                    textarea#description.w-full.bg-gray-800.text-white.rounded.px-3.py-2(
+                      name='description'
+                      rows='3'
+                      maxlength='1000'
+                      placeholder='Contanos por qué querés denunciar esta publicación...'
+                    )
+
+                    button.mt-3.bg-red-700.text-white.rounded.px-4.py-2(
+                      type='submit'
+                      onclick='return confirm("¿Estás seguro de que querés denunciar esta publicación?")'
+                      class='hover:bg-red-600'
+                    )
+                      | Enviar denuncia
 
           //- ACCIONES DEL AUTOR
           if currentUser && Number(currentUser.idUser) === Number(post.idUser)

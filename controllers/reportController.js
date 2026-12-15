@@ -10,7 +10,8 @@ import sequelize from "../db/config.js";
 
 const MIN_DENUNCIAS = 4;
 
-// Mostrar publicaciones que alcanzaron el límite de denuncias pendientes.
+// Mostrar publicaciones que alcanzaron cuatro denunciantes diferentes
+// y que todavía tienen al menos una denuncia pendiente.
 export const index = async (req, res) => {
   try {
     const posts = await Post.findAll({
@@ -46,13 +47,15 @@ export const index = async (req, res) => {
       .map((post) => {
         const data = post.toJSON();
 
-        const reportesPendientes = (data.Reports || []).filter(
+        const todasLasDenuncias = data.Reports || [];
+
+        const reportesPendientes = todasLasDenuncias.filter(
           (report) => report.status === "pending"
         );
 
         const denunciantes = [
           ...new Set(
-            reportesPendientes.map((report) =>
+            todasLasDenuncias.map((report) =>
               Number(report.idUser)
             )
           ),
@@ -61,14 +64,16 @@ export const index = async (req, res) => {
         return {
           ...data,
           Reports: reportesPendientes,
-          cantidadDenuncias: reportesPendientes.length,
+          cantidadDenuncias: todasLasDenuncias.length,
+          cantidadDenunciasPendientes: reportesPendientes.length,
           cantidadDenunciantes: denunciantes.length,
         };
       })
       .filter(
         (post) =>
           post.active &&
-          post.cantidadDenunciantes >= MIN_DENUNCIAS
+          post.cantidadDenunciantes >= MIN_DENUNCIAS &&
+          post.cantidadDenunciasPendientes > 0
       );
 
     return res.render("moderation/index", {
@@ -127,13 +132,30 @@ export const crear = async (req, res) => {
       );
     }
 
-    const denunciaPendienteAnterior = await Report.findOne({
+    // Consultamos todas las denuncias anteriores.
+    const denunciasAnteriores = await Report.findAll({
       where: {
         idPost: Number(idPost),
-        status: "pending",
       },
+      attributes: ["idUser", "status"],
     });
 
+    const denunciantesAnteriores = new Set(
+      denunciasAnteriores.map((report) =>
+        Number(report.idUser)
+      )
+    );
+
+    const cantidadDenunciantesAnterior =
+      denunciantesAnteriores.size;
+
+    // Comprobamos si ya había alguna denuncia pendiente.
+    const habiaDenunciasPendientes =
+      denunciasAnteriores.some(
+        (report) => report.status === "pending"
+      );
+
+    // Registramos la nueva denuncia.
     await Report.create({
       idPost: Number(idPost),
       idUser,
@@ -142,7 +164,9 @@ export const crear = async (req, res) => {
       status: "pending",
     });
 
-    if (!denunciaPendienteAnterior) {
+    // Notificar al autor cuando comienza un nuevo período
+    // de revisión de su publicación.
+    if (!habiaDenunciasPendientes) {
       try {
         await Notification.create({
           idUser: post.idUser,
@@ -153,7 +177,52 @@ export const crear = async (req, res) => {
         });
       } catch (notificationError) {
         console.error(
-          "Error al crear notificación de denuncia:",
+          "Error al crear notificación para el autor:",
+          notificationError
+        );
+      }
+    }
+
+    // Comprobar si esta denuncia hizo que la publicación
+    // alcanzara el mínimo de cuatro denunciantes diferentes.
+    const alcanzaElMinimo =
+      cantidadDenunciantesAnterior + 1 >= MIN_DENUNCIAS;
+
+    // Notificar a los moderadores si se alcanza el mínimo
+    // por primera vez o si comienza una nueva revisión.
+    const debeNotificarModeradores =
+      alcanzaElMinimo &&
+      (
+        cantidadDenunciantesAnterior < MIN_DENUNCIAS ||
+        !habiaDenunciasPendientes
+      );
+
+    if (debeNotificarModeradores) {
+      try {
+        const moderadores = await User.findAll({
+          where: {
+            role: "moderator",
+            active: true,
+          },
+          attributes: ["idUser"],
+        });
+
+        if (moderadores.length > 0) {
+          const notificaciones = moderadores.map(
+            (moderador) => ({
+              idUser: moderador.idUser,
+              title: "Nueva publicación para revisar",
+              message: `La publicación "${post.title}" alcanzó cuatro denunciantes diferentes y necesita revisión.`,
+              link: "/moderacion",
+              read: false,
+            })
+          );
+
+          await Notification.bulkCreate(notificaciones);
+        }
+      } catch (notificationError) {
+        console.error(
+          "Error al notificar a los moderadores:",
           notificationError
         );
       }
@@ -194,23 +263,29 @@ export const darDeBaja = async (req, res) => {
       );
     }
 
-    const reportesPendientes = await Report.findAll({
+    const todasLasDenuncias = await Report.findAll({
       where: {
         idPost: Number(idPost),
-        status: "pending",
       },
-      attributes: ["idUser"],
+      attributes: ["idUser", "status"],
     });
 
     const denunciantes = new Set(
-      reportesPendientes.map((report) =>
+      todasLasDenuncias.map((report) =>
         Number(report.idUser)
       )
     );
 
-    if (denunciantes.size < MIN_DENUNCIAS) {
+    const tieneDenunciasPendientes = todasLasDenuncias.some(
+      (report) => report.status === "pending"
+    );
+
+    if (
+      denunciantes.size < MIN_DENUNCIAS ||
+      !tieneDenunciasPendientes
+    ) {
       return res.status(400).send(
-        "La publicación todavía no alcanza las cuatro denuncias necesarias."
+        "La publicación no cumple las condiciones para ser dada de baja."
       );
     }
 

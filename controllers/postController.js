@@ -32,7 +32,6 @@ const convertirImagen = (base64) => {
 
   const contenido = coincidencia[2];
 
-  // Validar estructura Base64
   if (
     contenido.length % 4 !== 0 ||
     !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(
@@ -55,7 +54,6 @@ const convertirImagen = (base64) => {
 export const postCrear = async (req, res) => {
   const { titulo, descripcion, etiquetas, imagenesBase64 } = req.body;
 
-  // Validar título
   const tituloLimpio = typeof titulo === "string" ? titulo.trim() : "";
 
   if (!tituloLimpio) {
@@ -70,7 +68,6 @@ export const postCrear = async (req, res) => {
     });
   }
 
-  // Normalizar las imágenes recibidas
   const imagenesRecibidas = Array.isArray(imagenesBase64)
     ? imagenesBase64
     : imagenesBase64
@@ -83,7 +80,6 @@ export const postCrear = async (req, res) => {
     });
   }
 
-  // Validar todas las imágenes antes de crear la publicación
   const imagenes = imagenesRecibidas.map(convertirImagen);
 
   if (imagenes.some((imagen) => imagen === null)) {
@@ -92,14 +88,12 @@ export const postCrear = async (req, res) => {
     });
   }
 
-  // Limitar la cantidad de imágenes por publicación
   if (imagenes.length > 10) {
     return res.status(400).render("posts/create", {
       error: "Podés subir un máximo de 10 imágenes por publicación.",
     });
   }
 
-  // Evitar imágenes individuales excesivamente grandes
   const tamanioMaximo = 5 * 1024 * 1024;
 
   if (imagenes.some((imagen) => imagen.length > tamanioMaximo)) {
@@ -122,7 +116,6 @@ export const postCrear = async (req, res) => {
       { transaction }
     );
 
-    // Guardar las imágenes
     for (const imageBuffer of imagenes) {
       await Photo.create(
         {
@@ -135,7 +128,6 @@ export const postCrear = async (req, res) => {
       );
     }
 
-    // Procesar etiquetas
     if (typeof etiquetas === "string" && etiquetas.trim()) {
       const tags = [
         ...new Set(
@@ -237,6 +229,20 @@ export const show = async (req, res) => {
       post.active &&
       !tieneDenunciaPendiente;
 
+    // Comprobar si el usuario actual ya denunció esta publicación.
+    let yaDenuncio = false;
+
+    if (req.session.user && !esPropietario) {
+      const denunciaExistente = await Report.findOne({
+        where: {
+          idPost: post.idPost,
+          idUser: req.session.user.idUser,
+        },
+      });
+
+      yaDenuncio = !!denunciaExistente;
+    }
+
     // Comprobar si el usuario sigue al autor.
     let yaLoSigo = false;
     let puedeSeguir = false;
@@ -285,6 +291,7 @@ export const show = async (req, res) => {
       puedeEditar,
       yaLoSigo,
       puedeSeguir,
+      yaDenuncio,
       tieneDenunciaPendiente: !!tieneDenunciaPendiente,
       collections,
     });
@@ -322,7 +329,6 @@ export const index = async (req, res) => {
       order: [["createdAt", "DESC"]],
     });
 
-    // Obtener las publicaciones que tienen denuncias pendientes.
     const denunciasPendientes = await Report.findAll({
       where: {
         status: "pending",
@@ -486,7 +492,6 @@ export const postEditar = async (req, res) => {
       return res.status(403).send("No autorizado");
     }
 
-    // Segunda comprobación para impedir guardar por URL directa.
     const tieneDenunciaPendiente = await Report.findOne({
       where: {
         idPost: post.idPost,
