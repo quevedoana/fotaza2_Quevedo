@@ -3,7 +3,7 @@ import 'dotenv/config'
 import express from 'express'
 import path from 'path'
 import { fileURLToPath } from 'url'
-import { connectDatabase, Notification } from './models/index.js'
+import { connectDatabase, Notification, Message } from './models/index.js'
 import session from 'express-session'
 import mainRouter from './routes/index.js'
 
@@ -26,17 +26,30 @@ app.use(
 app.use(async (req, res, next) => {
   res.locals.currentUser = req.session.user || null
   res.locals.noLeidas = 0
+  res.locals.mensajesNoLeidos = 0
 
   if (req.session.user) {
     try {
+      const idUser = req.session.user.idUser
+
+      // Contar notificaciones sin leer.
       res.locals.noLeidas = await Notification.count({
         where: {
-          idUser: req.session.user.idUser,
+          idUser,
           read: false
         }
       })
+
+      // Contar mensajes recibidos que todavía no fueron leídos.
+      res.locals.mensajesNoLeidos = await Message.count({
+        where: {
+          receiverId: idUser,
+          read: false
+        }
+      })
+
     } catch (error) {
-      console.error('Error al contar las notificaciones:', error)
+      console.error('Error al contar notificaciones y mensajes:', error)
     }
   }
 

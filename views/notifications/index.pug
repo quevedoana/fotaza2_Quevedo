@@ -45,16 +45,23 @@ block content
                 p.text-gray-300.text-sm
                   | #{notification.message}
 
-                
-
                 p.text-gray-500.text-xs.mt-1
                   | #{new Date(notification.createdAt).toLocaleString("es-AR")}
 
+                //- ACCION PARA NOTIFICACIONES DE INTERES
+                if notification.type === "interest" && notification.Actor
+                  a.inline-flex.items-center.gap-2.mt-3.bg-indigo-600.text-white.text-sm.font-semibold.rounded-lg.px-4.py-2(
+                    href='/mensajes/' + notification.Actor.idUser
+                    class='hover:bg-indigo-700 transition-colors'
+                  )
+                    | 💬 Enviar mensaje
+
+                //- ENLACE AL CONTENIDO RELACIONADO
                 if notification.link
-                  a.inline-block.mt-3.text-indigo-400.text-sm(
+                  a.inline-block.mt-3.ml-3.text-indigo-400.text-sm(
                     href=notification.link
                     class="hover:text-indigo-300"
-                  ) Ver contenido relacionado →
+                  ) Ver publicación →
 
               if !notification.read
                 form(

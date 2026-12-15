@@ -36,6 +36,16 @@ html(lang="es")
             class="hover:text-white"
           ) Colecciones
 
+          a.relative.flex.items-center.gap-2.text-gray-300.no-underline(
+            href="/mensajes"
+            class="hover:text-white"
+          )
+            | Mensajes
+
+            if mensajesNoLeidos > 0
+              span.flex.items-center.justify-center.min-w-5.h-5.px-1.rounded-full.bg-rose-600.text-white.text-xs.font-bold
+                | #{mensajesNoLeidos > 99 ? "99+" : mensajesNoLeidos}
+
           a.text-gray-300.no-underline(
             href=`/perfil/${currentUser.idUser}`
             class="hover:text-white"

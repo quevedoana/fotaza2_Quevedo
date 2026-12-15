@@ -1,0 +1,55 @@
+
+extends ../layout
+
+block content
+  div.max-w-4xl.mx-auto.px-4.py-8
+    div.flex.items-center.justify-between.mb-6
+      div
+        h1.text-2xl.font-bold.text-white Mensajes privados
+        p.text-gray-400.text-sm.mt-1 Tus conversaciones con otros usuarios.
+
+    if conversaciones && conversaciones.length > 0
+      div.bg-gray-800.rounded-xl.overflow-hidden
+        each conversacion in conversaciones
+          a.flex.items-center.gap-4.p-4.border-b.border-gray-700.no-underline(
+            href='/mensajes/' + conversacion.usuario.idUser
+            class='hover:bg-gray-700 transition-colors'
+          )
+            if conversacion.usuario.profilePhoto
+              img.w-12.h-12.rounded-full.object-cover(
+                src=conversacion.usuario.profilePhoto
+                alt='Foto de perfil'
+              )
+            else
+              div.w-12.h-12.rounded-full.bg-indigo-700.flex.items-center.justify-center.text-white.font-bold.text-lg
+                | #{conversacion.usuario.userName.charAt(0).toUpperCase()}
+
+            div.flex-1.min-w-0
+              div.flex.items-center.justify-between.gap-3
+                p.text-white.font-semibold.truncate
+                  | @#{conversacion.usuario.userName}
+
+                span.text-gray-500.text-xs.whitespace-nowrap
+                  | #{new Date(conversacion.fecha).toLocaleDateString()}
+
+              p.text-gray-400.text-sm.truncate.mt-1
+                if conversacion.esMio
+                  | Vos: 
+                | #{conversacion.ultimoMensaje}
+
+            if conversacion.noLeidos > 0
+              span.flex.items-center.justify-center.min-w-6.h-6.px-2.rounded-full.bg-rose-600.text-white.text-xs.font-bold
+                | #{conversacion.noLeidos}
+    else
+      div.bg-gray-800.rounded-xl.p-8.text-center
+        div.text-5xl.mb-4
+          | 💬
+        h2.text-white.text-lg.font-semibold
+          | Todavía no tenés conversaciones.
+        p.text-gray-400.text-sm.mt-2
+          | Cuando alguien te escriba, vas a encontrar el mensaje acá.
+        a.inline-block.mt-5.bg-indigo-600.text-white.rounded-lg.px-5.py-2.no-underline(
+          href='/publicaciones'
+          class='hover:bg-indigo-700'
+        )
+          | Explorar publicaciones

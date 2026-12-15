@@ -11,6 +11,7 @@ import {
   Report,
   Follower,
   Collection,
+  Interest,
 } from "../models/index.js";
 
 // Mostrar formulario de creación
@@ -335,6 +336,21 @@ export const show = async (req, res) => {
       yaDenuncio = !!denunciaExistente;
     }
 
+    // Comprobar si el usuario actual ya manifestó interés en la primera foto.
+    // El interés se registra por fotografía, y el botón de la vista utiliza Photos[0].
+    let yaManifestoInteres = false;
+
+    if (req.session.user && !esPropietario && post.Photos?.length > 0) {
+      const interesExistente = await Interest.findOne({
+        where: {
+          idPhoto: post.Photos[0].idPhoto,
+          idUser: req.session.user.idUser,
+        },
+      });
+
+      yaManifestoInteres = !!interesExistente;
+    }
+
     // Comprobar si el usuario sigue al autor.
     let yaLoSigo = false;
     let puedeSeguir = false;
@@ -385,6 +401,7 @@ export const show = async (req, res) => {
       yaLoSigo,
       puedeSeguir,
       yaDenuncio,
+      yaManifestoInteres,
       tieneDenunciaPendiente: !!tieneDenunciaPendiente,
       collections,
     });

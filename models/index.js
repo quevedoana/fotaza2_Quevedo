@@ -1,3 +1,4 @@
+
 import sequelize from "../db/config.js";
 import User from "./User.js";
 import Post from "./Post.js";
@@ -11,6 +12,7 @@ import Rating from "./Rating.js";
 import Tag from "./Tag.js";
 import Report from "./Report.js";
 import Notification from "./Notification.js";
+import Message from "./Message.js";
 
 // USUARIOS Y PUBLICACIONES
 User.hasMany(Post, { foreignKey: "idUser", as: "Posts" });
@@ -160,6 +162,27 @@ Notification.belongsTo(User, {
   as: "Actor",
 });
 
+// MENSAJES PRIVADOS
+User.hasMany(Message, {
+  foreignKey: "senderId",
+  as: "MessagesSent",
+});
+
+Message.belongsTo(User, {
+  foreignKey: "senderId",
+  as: "Sender",
+});
+
+User.hasMany(Message, {
+  foreignKey: "receiverId",
+  as: "MessagesReceived",
+});
+
+Message.belongsTo(User, {
+  foreignKey: "receiverId",
+  as: "Receiver",
+});
+
 // CONEXIÓN
 export async function connectDatabase() {
   await sequelize.authenticate();
@@ -182,4 +205,5 @@ export {
   Tag,
   Report,
   Notification,
+  Message,
 };

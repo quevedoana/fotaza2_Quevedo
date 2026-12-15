@@ -1,4 +1,3 @@
-
 extends ../layout
 
 block content
@@ -72,15 +71,19 @@ block content
           if post.Photos && post.Photos.length > 0 && post.active
             if currentUser
               if Number(currentUser.idUser) !== Number(post.idUser)
-                form.mt-4(
-                  action='/publicaciones/' + post.idPost + '/fotos/' + post.Photos[0].idPhoto + '/interes'
-                  method='POST'
-                )
-                  button.bg-pink-600.text-white.rounded-lg.px-5.py-2.font-medium(
-                    type='submit'
-                    class='hover:bg-pink-700 transition-colors'
+                if yaManifestoInteres
+                  div.mt-4.inline-flex.items-center.gap-2.bg-green-900.text-green-200.rounded-lg.px-5.py-2.font-medium
+                    | ✓ Ya manifestaste interés
+                else
+                  form.mt-4(
+                    action='/publicaciones/' + post.idPost + '/fotos/' + post.Photos[0].idPhoto + '/interes'
+                    method='POST'
                   )
-                    | ♥ Me interesa
+                    button.bg-pink-600.text-white.rounded-lg.px-5.py-2.font-medium(
+                      type='submit'
+                      class='hover:bg-pink-700 transition-colors'
+                    )
+                      | ♥ Me interesa
             else
               p.mt-4.text-gray-400.text-sm
                 | ¿Te interesa esta publicación?
