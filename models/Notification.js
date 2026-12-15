@@ -1,4 +1,3 @@
-
 import { Model, DataTypes } from "sequelize";
 import sequelize from "../db/config.js";
 
@@ -26,6 +25,7 @@ Notification.init(
         "comment_report",
         "rating",
         "follow",
+        "interest",
         "report",
         "post_removed",
         "moderation",

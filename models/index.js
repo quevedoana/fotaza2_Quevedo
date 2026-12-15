@@ -1,4 +1,3 @@
-
 import sequelize from "../db/config.js";
 import User from "./User.js";
 import Post from "./Post.js";
@@ -70,6 +69,27 @@ Rating.belongsTo(Photo, { foreignKey: "idPhoto", as: "Photo" });
 
 User.hasMany(Rating, { foreignKey: "idUser", as: "Ratings" });
 Rating.belongsTo(User, { foreignKey: "idUser", as: "User" });
+
+// INTERESES
+Photo.hasMany(Interest, {
+  foreignKey: "idPhoto",
+  as: "Interests",
+});
+
+Interest.belongsTo(Photo, {
+  foreignKey: "idPhoto",
+  as: "Photo",
+});
+
+User.hasMany(Interest, {
+  foreignKey: "idUser",
+  as: "Interests",
+});
+
+Interest.belongsTo(User, {
+  foreignKey: "idUser",
+  as: "User",
+});
 
 // SEGUIDORES
 User.belongsToMany(User, {

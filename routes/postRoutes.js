@@ -3,12 +3,14 @@ import express from "express";
 import * as postController from "../controllers/postController.js";
 import * as commentController from "../controllers/commentController.js";
 import * as ratingController from "../controllers/ratingController.js";
+import * as interestController from "../controllers/interestController.js";
 import { authMiddleware } from "../middleware/authMiddleware.js";
 import * as reportController from "../controllers/reportController.js";
 
 const router = express.Router();
 
 router.post("/:idPost/denunciar", authMiddleware, reportController.crear);
+
 router.get("/", postController.index);
 
 router.get("/crear", authMiddleware, postController.getCrear);
@@ -58,6 +60,13 @@ router.post(
   "/:idPost/fotos/:idPhoto/rating",
   authMiddleware,
   ratingController.valorar
+);
+
+// ME INTERESA
+router.post(
+  "/:idPost/fotos/:idPhoto/interes",
+  authMiddleware,
+  interestController.registrarInteres
 );
 
 export default router;

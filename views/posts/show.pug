@@ -68,6 +68,28 @@ block content
                     )
                       | Seguir
 
+          //- ME INTERESA
+          if post.Photos && post.Photos.length > 0 && post.active
+            if currentUser
+              if Number(currentUser.idUser) !== Number(post.idUser)
+                form.mt-4(
+                  action='/publicaciones/' + post.idPost + '/fotos/' + post.Photos[0].idPhoto + '/interes'
+                  method='POST'
+                )
+                  button.bg-pink-600.text-white.rounded-lg.px-5.py-2.font-medium(
+                    type='submit'
+                    class='hover:bg-pink-700 transition-colors'
+                  )
+                    | ♥ Me interesa
+            else
+              p.mt-4.text-gray-400.text-sm
+                | ¿Te interesa esta publicación?
+                a.text-indigo-400.ml-1(
+                  href='/login'
+                  class='hover:text-indigo-300'
+                )
+                  | Iniciá sesión.
+
           h1.text-white.text-2xl.font-bold.mb-4= post.title
 
           if post.description
