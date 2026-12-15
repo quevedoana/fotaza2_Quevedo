@@ -142,22 +142,26 @@ export const denunciar = async (req, res) => {
       status: "pending",
     });
 
-    // Notificar al autor del comentario denunciado.
-    try {
-      await Notification.create({
-        idUser: Number(comment.idUser),
-        idActor: idUser,
-        type: "comment_report",
-        title: "Denunciaron uno de tus comentarios",
-        message: `@${req.session.user.userName} denunció tu comentario en la publicación "${comment.Photo.Post.title}".`,
-        link: `/publicaciones/${idPost}`,
-        read: false,
-      });
-    } catch (notificationError) {
-      console.error(
-        "Error al crear notificación de denuncia de comentario:",
-        notificationError
-      );
+    // Notificar al autor de la PUBLICACIÓN.
+    const idAutorPublicacion = Number(comment.Photo.Post.idUser);
+
+    if (idAutorPublicacion !== idUser) {
+      try {
+        await Notification.create({
+          idUser: idAutorPublicacion,
+          idActor: idUser,
+          type: "comment_report",
+          title: "Denunciaron un comentario en tu publicación",
+          message: `@${req.session.user.userName} denunció un comentario en tu publicación "${comment.Photo.Post.title}".`,
+          link: `/publicaciones/${idPost}`,
+          read: false,
+        });
+      } catch (notificationError) {
+        console.error(
+          "Error al crear notificación de denuncia de comentario:",
+          notificationError
+        );
+      }
     }
 
     return res.redirect(`/publicaciones/${idPost}`);
@@ -188,7 +192,8 @@ export const eliminarDenunciado = async (req, res) => {
       return res.redirect(`/publicaciones/${idPost}`);
     }
 
-    if (Number(comment.idUser) !== idUser) {
+    // Solamente el autor de la publicación puede eliminarlo.
+    if (Number(comment.Photo.Post.idUser) !== idUser) {
       return res
         .status(403)
         .send("No estás autorizado para eliminar este comentario.");

@@ -1,3 +1,4 @@
+import sharp from "sharp";
 
 import {
   Post,
@@ -51,6 +52,66 @@ const convertirImagen = (base64) => {
   return buffer;
 };
 
+// Preparar la imagen para mostrarla y agregar marca de agua si tiene copyright.
+const generarImagenSrc = async (photo, userName) => {
+  if (!photo.photo) {
+    return null;
+  }
+
+  const imagenOriginal = Buffer.from(photo.photo);
+
+  // Las imágenes sin copyright se muestran sin modificaciones.
+  if (!photo.copyright) {
+    return `data:image/jpeg;base64,${imagenOriginal.toString("base64")}`;
+  }
+
+  const nombreSeguro = String(userName || "usuario").replace(
+    /[&<>"']/g,
+    (caracter) =>
+      ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&apos;",
+      })[caracter],
+  );
+
+  const metadata = await sharp(imagenOriginal).metadata();
+
+  const ancho = metadata.width || 800;
+  const alto = metadata.height || 600;
+
+  const tamanioFuente = Math.max(18, Math.round(ancho * 0.035));
+  const margen = Math.round(tamanioFuente * 0.8);
+
+  const texto = `@${nombreSeguro}`;
+
+  const marcaSvg = Buffer.from(`
+    <svg width="${ancho}" height="${alto}" xmlns="http://www.w3.org/2000/svg">
+      <text
+        x="${ancho - margen}"
+        y="${alto - margen}"
+        text-anchor="end"
+        font-family="Arial, sans-serif"
+        font-size="${tamanioFuente}"
+        font-weight="bold"
+        fill="white"
+        stroke="rgba(0,0,0,0.75)"
+        stroke-width="${Math.max(2, Math.round(tamanioFuente * 0.12))}"
+        paint-order="stroke"
+      >${texto}</text>
+    </svg>
+  `);
+
+  const imagenConMarca = await sharp(imagenOriginal)
+    .composite([{ input: marcaSvg, gravity: "centre" }])
+    .jpeg({ quality: 90 })
+    .toBuffer();
+
+  return `data:image/jpeg;base64,${imagenConMarca.toString("base64")}`;
+};
+
 // Crear publicación
 export const postCrear = async (req, res) => {
   const { titulo, descripcion, etiquetas, imagenesBase64 } = req.body;
@@ -81,17 +142,36 @@ export const postCrear = async (req, res) => {
     });
   }
 
+  if (imagenesRecibidas.length > 10) {
+    return res.status(400).render("posts/create", {
+      error: "Podés subir un máximo de 10 imágenes por publicación.",
+    });
+  }
+
+  // Obtener las licencias seleccionadas.
+  const licenciasRecibidas = Array.isArray(req.body.copyright)
+    ? req.body.copyright
+    : req.body.copyright
+      ? [req.body.copyright]
+      : [];
+
+  // Debe existir una licencia válida por cada fotografía.
+  if (
+    licenciasRecibidas.length !== imagenesRecibidas.length ||
+    licenciasRecibidas.some(
+      (licencia) => licencia !== "true" && licencia !== "false",
+    )
+  ) {
+    return res.status(400).render("posts/create", {
+      error: "Debés seleccionar una licencia válida para cada fotografía.",
+    });
+  }
+
   const imagenes = imagenesRecibidas.map(convertirImagen);
 
   if (imagenes.some((imagen) => imagen === null)) {
     return res.status(400).render("posts/create", {
       error: "Una o más imágenes no son válidas. Volvé a seleccionarlas.",
-    });
-  }
-
-  if (imagenes.length > 10) {
-    return res.status(400).render("posts/create", {
-      error: "Podés subir un máximo de 10 imágenes por publicación.",
     });
   }
 
@@ -117,18 +197,20 @@ export const postCrear = async (req, res) => {
       { transaction },
     );
 
-    for (const imageBuffer of imagenes) {
+    // Guardar cada imagen con su licencia correspondiente.
+    for (let i = 0; i < imagenes.length; i++) {
       await Photo.create(
         {
           idPost: post.idPost,
-          photo: imageBuffer,
-          copyright: false,
+          photo: imagenes[i],
+          copyright: licenciasRecibidas[i] === "true",
           commentsActive: true,
         },
         { transaction },
       );
     }
 
+    // Procesar etiquetas.
     if (typeof etiquetas === "string" && etiquetas.trim()) {
       const tags = [
         ...new Set(
@@ -284,12 +366,13 @@ export const show = async (req, res) => {
 
     const postData = post.toJSON();
 
-    postData.Photos = postData.Photos.map((photo) => ({
-      ...photo,
-      imageSrc: photo.photo
-        ? `data:image/jpeg;base64,${Buffer.from(photo.photo).toString("base64")}`
-        : null,
-    }));
+    // Generar las imágenes con sus respectivas marcas de agua.
+    postData.Photos = await Promise.all(
+      postData.Photos.map(async (photo) => ({
+        ...photo,
+        imageSrc: await generarImagenSrc(photo, postData.Author?.userName),
+      })),
+    );
 
     const fotos = postData.Photos.map((photo) => photo.imageSrc).filter(
       (foto) => foto !== null,
@@ -350,39 +433,42 @@ export const index = async (req, res) => {
       denunciasPendientes.map((report) => Number(report.idPost)),
     );
 
-    const postsConImagenes = posts.map((post) => {
-      const data = post.toJSON();
+    // Esperar a que se procesen las imágenes de todas las publicaciones.
+    const postsConImagenes = await Promise.all(
+      posts.map(async (post) => {
+        const data = post.toJSON();
 
-      let totalRatings = 0;
-      let sumaRatings = 0;
+        let totalRatings = 0;
+        let sumaRatings = 0;
 
-      data.Photos.forEach((photo) => {
-        const ratings = photo.Ratings || [];
+        data.Photos.forEach((photo) => {
+          const ratings = photo.Ratings || [];
 
-        totalRatings += ratings.length;
+          totalRatings += ratings.length;
 
-        sumaRatings += ratings.reduce(
-          (sum, rating) => sum + Number(rating.score),
-          0,
+          sumaRatings += ratings.reduce(
+            (sum, rating) => sum + Number(rating.score),
+            0,
+          );
+        });
+
+        data.promedioRating =
+          totalRatings > 0 ? (sumaRatings / totalRatings).toFixed(1) : null;
+
+        data.cantidadValoraciones = totalRatings;
+
+        data.enRevision = publicacionesEnRevision.has(Number(data.idPost));
+
+        data.Photos = await Promise.all(
+          data.Photos.map(async (photo) => ({
+            ...photo,
+            imageSrc: await generarImagenSrc(photo, data.Author?.userName),
+          })),
         );
-      });
 
-      data.promedioRating =
-        totalRatings > 0 ? (sumaRatings / totalRatings).toFixed(1) : null;
-
-      data.cantidadValoraciones = totalRatings;
-
-      data.enRevision = publicacionesEnRevision.has(Number(data.idPost));
-
-      data.Photos = data.Photos.map((photo) => ({
-        ...photo,
-        imageSrc: photo.photo
-          ? `data:image/jpeg;base64,${Buffer.from(photo.photo).toString("base64")}`
-          : null,
-      }));
-
-      return data;
-    });
+        return data;
+      }),
+    );
 
     return res.render("posts/index", {
       title: "Publicaciones",

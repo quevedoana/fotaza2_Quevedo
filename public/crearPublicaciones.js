@@ -2,46 +2,108 @@
 const inputImagenes = document.getElementById("imagenes");
 const preview = document.getElementById("preview");
 const container = document.getElementById("imagenesContainer");
+const licenciasContainer = document.getElementById("licenciasContainer");
 const formPublicacion = document.getElementById("formPublicacion");
 
 const MAX_ANCHO = 700;
 const CALIDAD = 0.5;
+const MAX_IMAGENES = 10;
 
-if (inputImagenes && preview && container) {
+let procesandoImagenes = false;
+
+if (inputImagenes && preview && container && licenciasContainer) {
   inputImagenes.addEventListener("change", async (e) => {
     const archivos = Array.from(e.target.files || []);
 
     preview.innerHTML = "";
     container.innerHTML = "";
+    licenciasContainer.innerHTML = "";
+
+    if (archivos.length > MAX_IMAGENES) {
+      alert(`Podés seleccionar un máximo de ${MAX_IMAGENES} imágenes.`);
+      inputImagenes.value = "";
+      return;
+    }
+
+    procesandoImagenes = true;
 
     for (const archivo of archivos) {
       if (!archivo.type.startsWith("image/")) {
-        alert("Solo se permiten imágenes.");
+        alert(`El archivo ${archivo.name} no es una imagen.`);
         continue;
       }
 
       try {
         const base64 = await procesarImagen(archivo);
 
-        const input = document.createElement("input");
-        input.type = "hidden";
-        input.name = "imagenesBase64";
-        input.value = base64;
-        container.appendChild(input);
+        // Guardar imagen procesada
+        const inputImagen = document.createElement("input");
+        inputImagen.type = "hidden";
+        inputImagen.name = "imagenesBase64";
+        inputImagen.value = base64;
+        container.appendChild(inputImagen);
 
+        // Vista previa
         const imgPreview = document.createElement("img");
         imgPreview.src = base64;
+        imgPreview.alt = archivo.name;
         imgPreview.style.cssText =
           "width:80px;height:80px;object-fit:cover;border-radius:8px;";
         preview.appendChild(imgPreview);
+
+        // Contenedor de licencia
+        const licenciaDiv = document.createElement("div");
+        licenciaDiv.className =
+          "bg-gray-700 rounded-lg p-4 space-y-2";
+
+        const titulo = document.createElement("p");
+        titulo.className = "text-white font-semibold text-sm";
+        titulo.textContent = `Licencia de ${archivo.name}`;
+
+        const label = document.createElement("label");
+        label.className = "block text-gray-300 text-sm";
+        label.textContent = "Elegí los derechos de esta fotografía";
+
+        const select = document.createElement("select");
+        select.name = "copyright";
+        select.required = true;
+        select.className =
+          "w-full bg-gray-800 text-white rounded-lg px-3 py-2 border border-gray-600";
+
+        const opcionVacia = document.createElement("option");
+        opcionVacia.value = "";
+        opcionVacia.textContent = "Seleccioná una licencia";
+        opcionVacia.disabled = true;
+        opcionVacia.selected = true;
+
+        const opcionProtegida = document.createElement("option");
+        opcionProtegida.value = "true";
+        opcionProtegida.textContent = "Con derechos de autor";
+
+        const opcionLibre = document.createElement("option");
+        opcionLibre.value = "false";
+        opcionLibre.textContent = "Sin derechos de autor";
+
+        select.appendChild(opcionVacia);
+        select.appendChild(opcionProtegida);
+        select.appendChild(opcionLibre);
+
+        licenciaDiv.appendChild(titulo);
+        licenciaDiv.appendChild(label);
+        licenciaDiv.appendChild(select);
+
+        licenciasContainer.appendChild(licenciaDiv);
       } catch (error) {
         console.error("Error al procesar imagen:", error);
         alert(`No se pudo procesar la imagen ${archivo.name}.`);
       }
     }
+
+    procesandoImagenes = false;
   });
 }
 
+// Procesar y comprimir imagen
 function procesarImagen(archivo) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -85,15 +147,37 @@ function procesarImagen(archivo) {
   });
 }
 
+// Validar formulario antes de publicar
 if (formPublicacion) {
   formPublicacion.addEventListener("submit", (event) => {
+    if (procesandoImagenes) {
+      event.preventDefault();
+      alert("Esperá a que terminen de procesarse las imágenes.");
+      return;
+    }
+
     const imagenesGuardadas = container
       ? container.querySelectorAll('input[name="imagenesBase64"]')
       : [];
 
+    const licenciasSeleccionadas = licenciasContainer
+      ? licenciasContainer.querySelectorAll('select[name="copyright"]')
+      : [];
+
     if (imagenesGuardadas.length === 0) {
       event.preventDefault();
-      alert("Debés seleccionar al menos una imagen y esperar a que se procese.");
+      alert("Debés seleccionar al menos una imagen.");
+      return;
+    }
+
+    if (
+      imagenesGuardadas.length !== licenciasSeleccionadas.length ||
+      Array.from(licenciasSeleccionadas).some(
+        (select) => !select.value
+      )
+    ) {
+      event.preventDefault();
+      alert("Debés seleccionar la licencia de cada fotografía.");
     }
   });
 }
