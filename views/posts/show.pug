@@ -259,8 +259,10 @@ block content
                 if post.Photos[0].Comments && post.Photos[0].Comments.length > 0
                   each comment in post.Photos[0].Comments
                     - const denunciasComentario = comment.Reports || []
+                    - const denunciasPendientes = denunciasComentario.filter(denuncia => denuncia.status === 'pending')
                     - const soyAutorComentario = currentUser && comment.Author && Number(currentUser.idUser) === Number(comment.Author.idUser)
                     - const yaDenuncieComentario = currentUser && denunciasComentario.some(denuncia => Number(denuncia.idUser) === Number(currentUser.idUser))
+                    - const modalId = 'modal-denuncias-' + comment.idComment
 
                     div.bg-gray-700.rounded.px-3.py-3
                       div.flex.items-center.justify-between.mb-2
@@ -280,33 +282,94 @@ block content
                       p.text-white.text-sm
                         = comment.description
 
-                      //- EL AUTOR DEL COMENTARIO PUEDE VER LAS DENUNCIAS Y ELIMINARLO
-                      if soyAutorComentario && denunciasComentario.length > 0
-                        div.mt-3.border-t.border-gray-600.pt-3
-                          p.text-amber-300.text-sm.font-semibold.mb-2
-                            | Este comentario recibió #{denunciasComentario.length} denuncia(s).
+                      //- EL AUTOR VE EL CONTADOR Y ABRE EL MODAL
+                      if soyAutorComentario && denunciasPendientes.length > 0
+                        div.mt-3.flex.flex-wrap.items-center.gap-3
+                          p.text-amber-300.text-sm.font-semibold
+                            | Este comentario tiene #{denunciasPendientes.length} denuncia(s).
 
-                          each denuncia in denunciasComentario
-                            div.bg-gray-800.rounded.p-2.mb-2
-                              p.text-gray-300.text-xs
-                                | Motivo: #{denuncia.reason}
-                              if denuncia.description
-                                p.text-gray-400.text-xs.mt-1
-                                  | Detalle: #{denuncia.description}
-                              if denuncia.Reporter
-                                p.text-gray-500.text-xs.mt-1
-                                  | Denunciado por: @#{denuncia.Reporter.userName}
-
-                          form(
-                            action='/publicaciones/' + post.idPost + '/comentarios/' + comment.idComment + '/eliminar-denunciado'
-                            method='POST'
-                            onsubmit='return confirm("¿Querés eliminar este comentario denunciado?")'
+                          button.text-indigo-300.text-sm.font-semibold.underline(
+                            type='button'
+                            data-open-modal=modalId
+                            class='hover:text-indigo-200'
                           )
-                            button.bg-red-700.text-white.text-xs.rounded.px-3.py-2(
-                              type='submit'
-                              class='hover:bg-red-600'
-                            )
-                              | Eliminar comentario denunciado
+                            | Ver denuncias
+
+                        //- MODAL DE DENUNCIAS
+                        div.fixed.inset-0.z-50.hidden.items-center.justify-center.p-4(
+                          id=modalId
+                          data-report-modal='true'
+                          aria-hidden='true'
+                        )
+                          div.absolute.inset-0.bg-black.bg-opacity-70(
+                            data-close-modal=modalId
+                          )
+
+                          div.relative.z-10.w-full.max-w-2xl.max-h-full.overflow-y-auto.bg-gray-800.border.border-gray-600.rounded-2xl.shadow-2xl(
+                            role='dialog'
+                            aria-modal='true'
+                            aria-labelledby=modalId + '-title'
+                          )
+                            div.flex.items-center.justify-between.p-5.border-b.border-gray-700
+                              div
+                                h3.text-white.text-lg.font-bold(id=modalId + '-title')
+                                  | Denuncias del comentario
+                                p.text-gray-400.text-sm.mt-1
+                                  | #{denunciasPendientes.length} denuncia(s) pendiente(s)
+
+                              button.text-gray-400.text-2xl.leading-none(
+                                type='button'
+                                aria-label='Cerrar'
+                                data-close-modal=modalId
+                                class='hover:text-white'
+                              )
+                                | &times;
+
+                            div.p-5.space-y-3
+                              each denuncia in denunciasPendientes
+                                div.bg-gray-700.rounded-xl.p-4
+                                  div.flex.flex-wrap.items-center.justify-between.gap-2
+                                    p.text-white.text-sm.font-semibold
+                                      | #{denuncia.reason}
+
+                                    if denuncia.Reporter
+                                      a.text-indigo-300.text-xs(
+                                        href='/perfil/' + denuncia.Reporter.idUser
+                                        class='hover:text-indigo-200'
+                                      )
+                                        | @#{denuncia.Reporter.userName}
+                                    else
+                                      span.text-gray-400.text-xs
+                                        | Usuario desconocido
+
+                                  if denuncia.description
+                                    p.text-gray-300.text-sm.mt-3
+                                      | #{denuncia.description}
+                                  else
+                                    p.text-gray-500.text-sm.mt-3
+                                      | Sin descripción adicional.
+
+                                  p.text-gray-500.text-xs.mt-3
+                                    | #{new Date(denuncia.createdAt).toLocaleString()}
+
+                            div.flex.flex-wrap.justify-end.gap-3.p-5.border-t.border-gray-700
+                              button.px-4.py-2.rounded-lg.border.border-gray-600.text-gray-300(
+                                type='button'
+                                data-close-modal=modalId
+                                class='hover:bg-gray-700'
+                              )
+                                | Cerrar
+
+                              form(
+                                action='/publicaciones/' + post.idPost + '/comentarios/' + comment.idComment + '/eliminar-denunciado'
+                                method='POST'
+                                onsubmit='return confirm("¿Querés eliminar este comentario denunciado? Esta acción no se puede deshacer.")'
+                              )
+                                button.bg-red-700.text-white.text-sm.rounded-lg.px-4.py-2(
+                                  type='submit'
+                                  class='hover:bg-red-600'
+                                )
+                                  | Eliminar comentario
 
                       //- LOS DEMÁS USUARIOS PUEDEN DENUNCIAR EL COMENTARIO
                       else if currentUser && !soyAutorComentario
@@ -574,3 +637,47 @@ block content
           '/publicaciones/' + encodeURIComponent(idPost);
       });
     }
+
+    // MODALES DE DENUNCIAS DE COMENTARIOS
+    function abrirModalDenuncias(modalId) {
+      var modal = document.getElementById(modalId);
+      if (!modal) return;
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      modal.setAttribute('aria-hidden', 'false');
+      document.body.classList.add('overflow-hidden');
+    }
+
+    function cerrarModalDenuncias(modalId) {
+      var modal = document.getElementById(modalId);
+      if (!modal) return;
+
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      modal.setAttribute('aria-hidden', 'true');
+
+      if (!document.querySelector('[data-report-modal]:not(.hidden)')) {
+        document.body.classList.remove('overflow-hidden');
+      }
+    }
+
+    document.querySelectorAll('[data-open-modal]').forEach(function(button) {
+      button.addEventListener('click', function() {
+        abrirModalDenuncias(this.dataset.openModal);
+      });
+    });
+
+    document.querySelectorAll('[data-close-modal]').forEach(function(element) {
+      element.addEventListener('click', function() {
+        cerrarModalDenuncias(this.dataset.closeModal);
+      });
+    });
+
+    document.addEventListener('keydown', function(event) {
+      if (event.key === 'Escape') {
+        document.querySelectorAll('[data-report-modal]:not(.hidden)').forEach(function(modal) {
+          cerrarModalDenuncias(modal.id);
+        });
+      }
+    });

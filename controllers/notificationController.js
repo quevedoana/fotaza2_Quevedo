@@ -8,11 +8,13 @@ const NOTIFICACIONES_POR_PAGINA = 10;
 
 const tiposNotificacion = {
   comment: "Comentario",
+  comment_report: "Denuncia de comentario",
   rating: "Valoración",
   follow: "Nuevo seguidor",
-  report: "Denuncia",
+  report: "Denuncia de publicación",
   post_removed: "Publicación dada de baja",
   moderation: "Moderación",
+  legacy: "Notificación anterior",
 };
 
 export const index = async (req, res) => {

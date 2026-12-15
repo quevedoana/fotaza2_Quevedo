@@ -23,6 +23,7 @@ Notification.init(
     type: {
       type: DataTypes.ENUM(
         "comment",
+        "comment_report",
         "rating",
         "follow",
         "report",

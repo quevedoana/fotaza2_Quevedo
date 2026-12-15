@@ -7,6 +7,14 @@ import {
   Notification,
 } from "../models/index.js";
 
+const MOTIVOS_PERMITIDOS = [
+  "Contenido inapropiado",
+  "Acoso o violencia",
+  "Spam o publicidad",
+  "Insultos u ofensas",
+  "Otro",
+];
+
 const buscarFoto = (idPhoto) =>
   Photo.findByPk(idPhoto, {
     include: [{ model: Post, as: "Post" }],
@@ -23,9 +31,13 @@ const buscarComentario = (idComment) =>
     ],
   });
 
+const obtenerTexto = (valor) =>
+  typeof valor === "string" ? valor.trim() : "";
+
+// AGREGAR COMENTARIO
 export const agregar = async (req, res) => {
   const { idPost, idPhoto } = req.params;
-  const description = req.body.description?.trim().slice(0, 255);
+  const description = obtenerTexto(req.body.description).slice(0, 255);
 
   try {
     const foto = await buscarFoto(idPhoto);
@@ -76,14 +88,23 @@ export const agregar = async (req, res) => {
   }
 };
 
-// Denunciar un comentario.
+// DENUNCIAR COMENTARIO
 export const denunciar = async (req, res) => {
   const { idPost, idComment } = req.params;
   const idUser = Number(req.session.user.idUser);
-  const reason = req.body.reason?.trim();
-  const description = req.body.description?.trim() || null;
+
+  const reason = obtenerTexto(req.body.reason);
+  const description = obtenerTexto(req.body.description);
 
   try {
+    if (!MOTIVOS_PERMITIDOS.includes(reason)) {
+      return res.redirect(`/publicaciones/${idPost}`);
+    }
+
+    if (description.length > 1000) {
+      return res.redirect(`/publicaciones/${idPost}`);
+    }
+
     const comment = await buscarComentario(idComment);
 
     if (
@@ -96,15 +117,12 @@ export const denunciar = async (req, res) => {
       return res.redirect(`/publicaciones/${idPost}`);
     }
 
-    // No se puede denunciar un comentario propio.
+    // No permitir denunciar comentarios propios.
     if (Number(comment.idUser) === idUser) {
       return res.redirect(`/publicaciones/${idPost}`);
     }
 
-    if (!reason) {
-      return res.redirect(`/publicaciones/${idPost}`);
-    }
-
+    // Evitar denuncias duplicadas.
     const denunciaExistente = await CommentReport.findOne({
       where: {
         idComment: comment.idComment,
@@ -119,19 +137,41 @@ export const denunciar = async (req, res) => {
     await CommentReport.create({
       idComment: comment.idComment,
       idUser,
-      reason: reason.slice(0, 255),
-      description: description ? description.slice(0, 1000) : null,
+      reason,
+      description: description || null,
       status: "pending",
     });
 
+    // Notificar al autor del comentario denunciado.
+    try {
+      await Notification.create({
+        idUser: Number(comment.idUser),
+        idActor: idUser,
+        type: "comment_report",
+        title: "Denunciaron uno de tus comentarios",
+        message: `@${req.session.user.userName} denunció tu comentario en la publicación "${comment.Photo.Post.title}".`,
+        link: `/publicaciones/${idPost}`,
+        read: false,
+      });
+    } catch (notificationError) {
+      console.error(
+        "Error al crear notificación de denuncia de comentario:",
+        notificationError
+      );
+    }
+
     return res.redirect(`/publicaciones/${idPost}`);
   } catch (err) {
+    if (err.name === "SequelizeUniqueConstraintError") {
+      return res.redirect(`/publicaciones/${idPost}`);
+    }
+
     console.error("Error al denunciar comentario:", err);
     return res.redirect(`/publicaciones/${idPost}`);
   }
 };
 
-// El autor puede eliminar su comentario si recibió al menos una denuncia.
+// ELIMINAR COMENTARIO DENUNCIADO
 export const eliminarDenunciado = async (req, res) => {
   const { idPost, idComment } = req.params;
   const idUser = Number(req.session.user.idUser);
@@ -149,12 +189,15 @@ export const eliminarDenunciado = async (req, res) => {
     }
 
     if (Number(comment.idUser) !== idUser) {
-      return res.status(403).send("No estás autorizado para eliminar este comentario.");
+      return res
+        .status(403)
+        .send("No estás autorizado para eliminar este comentario.");
     }
 
     const tieneDenuncias = await CommentReport.count({
       where: {
         idComment: comment.idComment,
+        status: "pending",
       },
     });
 
@@ -171,7 +214,7 @@ export const eliminarDenunciado = async (req, res) => {
   }
 };
 
-// Solo el autor de la publicación puede abrir o cerrar comentarios.
+// CAMBIAR ESTADO DE LOS COMENTARIOS
 const cambiarEstado = (activo) => async (req, res) => {
   const { idPost, idPhoto } = req.params;
 
@@ -186,7 +229,9 @@ const cambiarEstado = (activo) => async (req, res) => {
       return res.status(404).send("Foto o publicación no encontrada");
     }
 
-    if (String(foto.Post.idUser) !== String(req.session.user.idUser)) {
+    if (
+      String(foto.Post.idUser) !== String(req.session.user.idUser)
+    ) {
       return res.status(403).send("No autorizado");
     }
 
