@@ -1,3 +1,4 @@
+
 extends ../layout
 
 block metadata
@@ -7,6 +8,7 @@ block content
 
   div.container.mx-auto.max-w-7xl.px-4.py-8
 
+    //- ENCABEZADO
     div.mb-10.text-center
 
       h1.text-white.text-4xl.font-bold.mb-2
@@ -15,6 +17,7 @@ block content
       p.text-gray-400
         | Encontrá publicaciones por título, descripción, autor o etiquetas
 
+    //- FORMULARIO DE BÚSQUEDA
     form.bg-gray-800.rounded-2xl.p-6.mb-8.shadow-lg(
       method="GET"
       action="/search"
@@ -27,21 +30,21 @@ block content
         input.bg-gray-700.text-white.rounded-xl.p-3(
           type="text"
           name="q"
-          placeholder="Buscar..."
+          placeholder="Buscar por título o descripción..."
           value=filtros.q
         )
 
         input.bg-gray-700.text-white.rounded-xl.p-3(
           type="text"
           name="autor"
-          placeholder="Autor"
+          placeholder="Buscar por autor..."
           value=filtros.autor
         )
 
         input.bg-gray-700.text-white.rounded-xl.p-3(
           type="text"
           name="tag"
-          placeholder="Etiqueta"
+          placeholder="Buscar por etiqueta..."
           value=filtros.tag
         )
 
@@ -59,14 +62,43 @@ block content
             selected=filtros.orden === "antiguas"
           ) Más antiguas
 
-      div.mt-4.text-center
+      div.flex.flex-wrap.justify-center.gap-3.mt-5
 
         button.bg-indigo-600.text-white.font-semibold.rounded-xl.px-8.py-3(
           type="submit"
-          class="hover:bg-indigo-700"
+          class="hover:bg-indigo-700 transition-colors"
         )
           | Buscar
 
+        a.bg-gray-700.text-gray-300.font-semibold.rounded-xl.px-8.py-3(
+          href="/search"
+          class="hover:bg-gray-600 transition-colors"
+        )
+          | Limpiar filtros
+
+    //- FILTROS ACTIVOS
+    if filtros.q || filtros.autor || filtros.tag
+
+      div.bg-gray-800.border.border-gray-700.rounded-xl.p-4.mb-8
+
+        p.text-gray-400.text-sm.mb-3
+          | Filtros aplicados:
+
+        div.flex.flex-wrap.gap-2
+
+          if filtros.q
+            span.bg-indigo-900.text-indigo-300.text-sm.px-3.py-2.rounded-lg
+              | Texto: #{filtros.q}
+
+          if filtros.autor
+            span.bg-indigo-900.text-indigo-300.text-sm.px-3.py-2.rounded-lg
+              | Autor: #{filtros.autor}
+
+          if filtros.tag
+            span.bg-purple-900.text-purple-300.text-sm.px-3.py-2.rounded-lg
+              | Etiqueta: ##{filtros.tag}
+
+    //- RESULTADOS
     div.flex.justify-between.items-center.mb-6
 
       h2.text-white.text-2xl.font-bold
@@ -75,7 +107,7 @@ block content
       span.bg-indigo-600.text-white.text-sm.px-4.py-2.rounded-full
         | #{publicaciones.length}
 
-    if publicaciones.length > 0
+    if publicaciones && publicaciones.length > 0
 
       div.grid.gap-6(
         class="grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"
@@ -83,46 +115,90 @@ block content
 
         each post in publicaciones
 
-          a.block.bg-gray-800.rounded-2xl.overflow-hidden.border.border-gray-700(
-            href=`/publicaciones/${post.idPost}`
+          div.block.bg-gray-800.rounded-2xl.overflow-hidden.border.border-gray-700(
             class="hover:border-indigo-500 hover:-translate-y-1 transition-all duration-200"
           )
 
-            if post.portada
+            a.block(
+              href=`/publicaciones/${post.idPost}`
+            )
 
-              img.w-full.h-72.object-cover(
-                src=post.portada
-              )
+              if post.portada
+
+                img.w-full.h-72.object-cover(
+                  src=post.portada
+                  alt=post.title
+                )
+
+              else
+
+                div.w-full.h-72.bg-gray-700.flex.items-center.justify-center
+
+                  span.text-gray-500
+                    | Sin imagen disponible
 
             div.p-5
 
-              h3.text-white.text-xl.font-bold.mb-2
-                = post.title
+              a(
+                href=`/publicaciones/${post.idPost}`
+              )
+
+                h3.text-white.text-xl.font-bold.mb-2(
+                  class="hover:text-indigo-400 transition-colors"
+                )
+                  = post.title
 
               if post.description
 
                 p.text-gray-400.text-sm.mb-3
                   = post.description
 
-              div.flex.items-center.justify-between
+              if post.Author
 
-                p.text-indigo-400.font-medium
-                  = post.Author.userName
+                div.flex.items-center.justify-between
 
-              if post.Tags.length > 0
+                  a.text-indigo-400.font-medium(
+                    href=`/perfil/${post.Author.idUser}`
+                    class="hover:text-indigo-300"
+                  )
+                    | @#{post.Author.userName}
+
+              //- ETIQUETAS CLICKEABLES
+              if post.Tags && post.Tags.length > 0
 
                 div.flex.flex-wrap.gap-2.mt-4
 
                   each tag in post.Tags
 
-                    span.bg-gray-700.text-indigo-300.text-xs.px-3.py-1.rounded-full
+                    a.bg-gray-700.text-indigo-300.text-xs.px-3.py-1.rounded-full(
+                      href=`/search?tag=${encodeURIComponent(tag.nameTag)}`
+                      class="hover:bg-indigo-600 hover:text-white transition-colors"
+                    )
                       | ##{tag.nameTag}
+
+              div.mt-5
+
+                a.inline-block.text-sm.text-indigo-400.font-semibold(
+                  href=`/publicaciones/${post.idPost}`
+                  class="hover:text-indigo-300"
+                )
+                  | Ver publicación →
 
     else
 
-      div.bg-gray-800.rounded-2xl.p-12.text-center
+      div.bg-gray-800.rounded-2xl.p-12.text-center.border.border-gray-700
 
+        div.text-5xl.mb-4
+          | 🔎
 
         h3.text-white.text-xl.font-semibold.mb-2
           | No se encontraron publicaciones
 
+        p.text-gray-400.mb-6
+          | Probá modificar los filtros o buscar con otras palabras.
+
+        a.inline-block.bg-indigo-600.text-white.font-semibold.rounded-xl.px-6.py-3(
+          href="/search"
+          class="hover:bg-indigo-700 transition-colors"
+        )
+          | Ver todas las publicaciones

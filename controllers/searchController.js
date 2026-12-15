@@ -1,18 +1,19 @@
+
 import { Post, User, Tag, Photo } from "../models/index.js";
 import { Op } from "sequelize";
 
 export const buscar = async (req, res) => {
   try {
+    const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
+    const autor = typeof req.query.autor === "string" ? req.query.autor.trim() : "";
+    const tag = typeof req.query.tag === "string" ? req.query.tag.trim() : "";
+    const orden = req.query.orden === "antiguas" ? "antiguas" : "recientes";
 
-    const {
-      q = "",
-      autor = "",
-      tag = "",
-      orden = "recientes"
-    } = req.query;
+    const wherePost = {
+      active: true,
+    };
 
-    const wherePost = {active: true};
-
+    // Búsqueda general por título, descripción, autor o etiqueta.
     if (q) {
       wherePost[Op.or] = [
         {
@@ -45,6 +46,7 @@ export const buscar = async (req, res) => {
         {
           model: User,
           as: "Author",
+          attributes: ["idUser", "userName"],
           where: autor
             ? {
                 userName: {
@@ -65,29 +67,31 @@ export const buscar = async (req, res) => {
                 },
               }
             : undefined,
-          required: false,
+
+          // Si se selecciona una etiqueta, solo devuelve
+          // publicaciones que tengan esa etiqueta.
+          required: !!tag,
         },
 
         {
           model: Photo,
           as: "Photos",
+          attributes: ["idPhoto", "photo", "copyright"],
         },
       ],
 
+      distinct: true,
+
       order: [
-        [
-          "createdAt",
-          orden === "antiguas" ? "ASC" : "DESC",
-        ],
+        ["createdAt", orden === "antiguas" ? "ASC" : "DESC"],
       ],
     });
 
-    const publicacionesConImagen = publicaciones.map(post => {
-
+    const publicacionesConImagen = publicaciones.map((post) => {
       const data = post.toJSON();
 
       data.portada =
-        data.Photos.length > 0
+        data.Photos && data.Photos.length > 0 && data.Photos[0].photo
           ? `data:image/jpeg;base64,${Buffer.from(
               data.Photos[0].photo
             ).toString("base64")}`
@@ -96,8 +100,9 @@ export const buscar = async (req, res) => {
       return data;
     });
 
-    res.render("search/index", {
+    return res.render("search/index", {
       publicaciones: publicacionesConImagen,
+
       filtros: {
         q,
         autor,
@@ -107,7 +112,7 @@ export const buscar = async (req, res) => {
     });
 
   } catch (err) {
-    console.error(err);
-    res.status(500).send(err.message);
+    console.error("Error al buscar publicaciones:", err);
+    return res.status(500).send("Ocurrió un error al realizar la búsqueda.");
   }
 };

@@ -1,3 +1,4 @@
+
 import express from "express";
 import postRoutes from "./postRoutes.js";
 import authRoutes from "./authRoutes.js";
@@ -17,7 +18,19 @@ router.use("/notificaciones", notificationRoutes);
 router.use("/colecciones", collectionRoutes);
 router.use("/mensajes", messageRoutes);
 
+// Buscador
 router.get("/search", searchController.buscar);
+
+// Compatibilidad con enlaces antiguos de etiquetas
+router.get("/etiquetas/:tag", (req, res) => {
+  const tag = req.params.tag.trim();
+
+  return res.redirect(
+    `/search?tag=${encodeURIComponent(tag)}`
+  );
+});
+
+// Página principal
 router.get("/", homeController.index);
 
 export default router;
