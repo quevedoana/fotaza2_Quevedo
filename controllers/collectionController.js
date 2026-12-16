@@ -31,6 +31,18 @@ const generarImagenSrc = async (photo, userName) => {
       })[caracter]
   );
 
+  const firma = String(
+    photo.watermarkText || `@${nombreSeguro}`
+  ).replace(/[&<>"']/g, (caracter) =>
+    ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&apos;",
+    })[caracter]
+  );
+
   const metadata = await sharp(imagenOriginal).metadata();
 
   const ancho = metadata.width || 800;
@@ -39,7 +51,7 @@ const generarImagenSrc = async (photo, userName) => {
   const tamanioFuente = Math.max(18, Math.round(ancho * 0.035));
   const margen = Math.round(tamanioFuente * 0.8);
 
-  const texto = `@${nombreSeguro}`;
+  const texto = firma;
 
   const marcaSvg = Buffer.from(`
     <svg width="${ancho}" height="${alto}" xmlns="http://www.w3.org/2000/svg">

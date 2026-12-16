@@ -54,7 +54,7 @@ const convertirImagen = (base64) => {
   return buffer;
 };
 
-// Preparar la imagen para mostrarla y agregar marca de agua si tiene copyright.
+// Preparar la imagen y agregar marca de agua si tiene copyright.
 const generarImagenSrc = async (photo, userName) => {
   if (!photo.photo) {
     return null;
@@ -62,7 +62,6 @@ const generarImagenSrc = async (photo, userName) => {
 
   const imagenOriginal = Buffer.from(photo.photo);
 
-  // Las imágenes sin copyright se muestran sin modificaciones.
   if (!photo.copyright) {
     return `data:image/jpeg;base64,${imagenOriginal.toString("base64")}`;
   }
@@ -79,6 +78,18 @@ const generarImagenSrc = async (photo, userName) => {
       })[caracter]
   );
 
+  const firma = String(
+    photo.watermarkText || `@${nombreSeguro}`
+  ).replace(/[&<>"']/g, (caracter) =>
+    ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&apos;",
+    })[caracter]
+  );
+
   const metadata = await sharp(imagenOriginal).metadata();
 
   const ancho = metadata.width || 800;
@@ -87,7 +98,7 @@ const generarImagenSrc = async (photo, userName) => {
   const tamanioFuente = Math.max(18, Math.round(ancho * 0.035));
   const margen = Math.round(tamanioFuente * 0.8);
 
-  const texto = `@${nombreSeguro}`;
+  const texto = firma;
 
   const marcaSvg = Buffer.from(`
     <svg width="${ancho}" height="${alto}" xmlns="http://www.w3.org/2000/svg">
@@ -150,14 +161,12 @@ export const postCrear = async (req, res) => {
     });
   }
 
-  // Obtener las licencias seleccionadas.
   const licenciasRecibidas = Array.isArray(req.body.copyright)
     ? req.body.copyright
     : req.body.copyright
       ? [req.body.copyright]
       : [];
 
-  // Debe existir una licencia válida por cada fotografía.
   if (
     licenciasRecibidas.length !== imagenesRecibidas.length ||
     licenciasRecibidas.some(
@@ -166,6 +175,28 @@ export const postCrear = async (req, res) => {
   ) {
     return res.status(400).render("posts/create", {
       error: "Debés seleccionar una licencia válida para cada fotografía.",
+    });
+  }
+
+  // Recibir una firma por cada fotografía.
+  const firmasRecibidas = Array.isArray(req.body.watermarkText)
+    ? req.body.watermarkText
+    : req.body.watermarkText
+      ? [req.body.watermarkText]
+      : [];
+
+  if (
+    firmasRecibidas.length !== imagenesRecibidas.length ||
+    firmasRecibidas.some(
+      (firma, i) =>
+        licenciasRecibidas[i] === "true" &&
+        (typeof firma !== "string" ||
+          !firma.trim() ||
+          firma.trim().length > 200)
+    )
+  ) {
+    return res.status(400).render("posts/create", {
+      error: "Cada fotografía con copyright debe tener una firma válida.",
     });
   }
 
@@ -199,13 +230,17 @@ export const postCrear = async (req, res) => {
       { transaction }
     );
 
-    // Guardar cada imagen con su licencia correspondiente.
+    // Guardar cada imagen con su licencia y firma correspondiente.
     for (let i = 0; i < imagenes.length; i++) {
       await Photo.create(
         {
           idPost: post.idPost,
           photo: imagenes[i],
           copyright: licenciasRecibidas[i] === "true",
+          watermarkText:
+            licenciasRecibidas[i] === "true"
+              ? firmasRecibidas[i].trim()
+              : null,
           commentsActive: true,
         },
         { transaction }
@@ -377,14 +412,12 @@ export const show = async (req, res) => {
 
     const postData = post.toJSON();
 
-    // Los visitantes anónimos solamente reciben fotografías sin copyright.
     if (!req.session.user) {
       postData.Photos = (postData.Photos || []).filter(
         (photo) => !photo.copyright
       );
     }
 
-    // Generar imágenes y marcas de agua para las fotografías visibles.
     postData.Photos = await Promise.all(
       postData.Photos.map(async (photo) => ({
         ...photo,
@@ -417,8 +450,6 @@ export const show = async (req, res) => {
 };
 
 // Listar publicaciones activas
-// Se conserva por compatibilidad, aunque el listado independiente
-// ahora redirige a Descubrir desde routes/postRoutes.js.
 export const index = async (req, res) => {
   try {
     const posts = await Post.findAll({
@@ -463,7 +494,6 @@ export const index = async (req, res) => {
 
         data.Photos = data.Photos || [];
 
-        // Los visitantes anónimos no reciben fotografías protegidas.
         if (!req.session.user) {
           data.Photos = data.Photos.filter(
             (photo) => !photo.copyright
