@@ -4,10 +4,23 @@ import { Op } from "sequelize";
 
 export const buscar = async (req, res) => {
   try {
-    const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
-    const autor = typeof req.query.autor === "string" ? req.query.autor.trim() : "";
-    const tag = typeof req.query.tag === "string" ? req.query.tag.trim() : "";
-    const orden = req.query.orden === "antiguas" ? "antiguas" : "recientes";
+    const q =
+      typeof req.query.q === "string" ? req.query.q.trim() : "";
+
+    const autor =
+      typeof req.query.autor === "string"
+        ? req.query.autor.trim()
+        : "";
+
+    const tag =
+      typeof req.query.tag === "string"
+        ? req.query.tag.trim()
+        : "";
+
+    const orden =
+      req.query.orden === "antiguas" ? "antiguas" : "recientes";
+
+    const esUsuarioRegistrado = !!req.session.user;
 
     const wherePost = {
       active: true,
@@ -67,9 +80,6 @@ export const buscar = async (req, res) => {
                 },
               }
             : undefined,
-
-          // Si se selecciona una etiqueta, solo devuelve
-          // publicaciones que tengan esa etiqueta.
           required: !!tag,
         },
 
@@ -77,6 +87,12 @@ export const buscar = async (req, res) => {
           model: Photo,
           as: "Photos",
           attributes: ["idPhoto", "photo", "copyright"],
+          where: esUsuarioRegistrado
+            ? undefined
+            : {
+                copyright: false,
+              },
+          required: false,
         },
       ],
 
@@ -90,12 +106,18 @@ export const buscar = async (req, res) => {
     const publicacionesConImagen = publicaciones.map((post) => {
       const data = post.toJSON();
 
-      data.portada =
-        data.Photos && data.Photos.length > 0 && data.Photos[0].photo
-          ? `data:image/jpeg;base64,${Buffer.from(
-              data.Photos[0].photo
-            ).toString("base64")}`
-          : null;
+      data.Photos = data.Photos || [];
+
+      // Buscar la primera fotografía que el visitante puede visualizar.
+      const portada = data.Photos.find(
+        (photo) => photo.photo
+      );
+
+      data.portada = portada
+        ? `data:image/jpeg;base64,${Buffer.from(
+            portada.photo
+          ).toString("base64")}`
+        : null;
 
       return data;
     });
@@ -110,9 +132,10 @@ export const buscar = async (req, res) => {
         orden,
       },
     });
-
   } catch (err) {
     console.error("Error al buscar publicaciones:", err);
-    return res.status(500).send("Ocurrió un error al realizar la búsqueda.");
+    return res.status(500).send(
+      "Ocurrió un error al realizar la búsqueda."
+    );
   }
 };

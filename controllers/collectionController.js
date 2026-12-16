@@ -1,9 +1,70 @@
 
+import sharp from "sharp";
+
 import {
   Collection,
   Post,
   Photo,
 } from "../models/index.js";
+
+// Generar imagen con marca de agua cuando tiene copyright.
+const generarImagenSrc = async (photo, userName) => {
+  if (!photo?.photo) {
+    return null;
+  }
+
+  const imagenOriginal = Buffer.from(photo.photo);
+
+  if (!photo.copyright) {
+    return `data:image/jpeg;base64,${imagenOriginal.toString("base64")}`;
+  }
+
+  const nombreSeguro = String(userName || "usuario").replace(
+    /[&<>"']/g,
+    (caracter) =>
+      ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&apos;",
+      })[caracter]
+  );
+
+  const metadata = await sharp(imagenOriginal).metadata();
+
+  const ancho = metadata.width || 800;
+  const alto = metadata.height || 600;
+
+  const tamanioFuente = Math.max(18, Math.round(ancho * 0.035));
+  const margen = Math.round(tamanioFuente * 0.8);
+
+  const texto = `@${nombreSeguro}`;
+
+  const marcaSvg = Buffer.from(`
+    <svg width="${ancho}" height="${alto}" xmlns="http://www.w3.org/2000/svg">
+      <text
+        x="${ancho - margen}"
+        y="${alto - margen}"
+        text-anchor="end"
+        font-family="Arial, sans-serif"
+        font-size="${tamanioFuente}"
+        font-weight="bold"
+        fill="white"
+        stroke="rgba(0,0,0,0.75)"
+        stroke-width="${Math.max(2, Math.round(tamanioFuente * 0.12))}"
+        paint-order="stroke"
+      >${texto}</text>
+    </svg>
+  `);
+
+  const imagenConMarca = await sharp(imagenOriginal)
+    .composite([{ input: marcaSvg, gravity: "centre" }])
+    .jpeg({ quality: 90 })
+    .toBuffer();
+
+  return `data:image/jpeg;base64,${imagenConMarca.toString("base64")}`;
+};
 
 // Mostrar las colecciones del usuario autenticado.
 export const index = async (req, res) => {
@@ -68,18 +129,30 @@ export const show = async (req, res) => {
 
     const data = collection.toJSON();
 
-    data.Posts = (data.Posts || []).map((post) => {
-      post.portada = null;
+    const postsPreparados = await Promise.all(
+      (data.Posts || []).map(async (post) => {
+        const primeraFoto = post.Photos?.find(
+          (photo) => photo.photo
+        );
 
-      if (post.Photos && post.Photos.length > 0 && post.Photos[0].photo) {
-        post.portada =
-          `data:image/jpeg;base64,${Buffer.from(
-            post.Photos[0].photo
-          ).toString("base64")}`;
-      }
+        const portada = primeraFoto
+          ? await generarImagenSrc(
+              primeraFoto,
+              req.session.user.userName
+            )
+          : null;
 
-      return post;
-    });
+        // No enviar los archivos originales a la vista.
+        delete post.Photos;
+
+        return {
+          ...post,
+          portada,
+        };
+      })
+    );
+
+    data.Posts = postsPreparados;
 
     return res.render("collections/show", {
       collection: data,

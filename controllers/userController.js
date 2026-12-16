@@ -55,10 +55,24 @@ export const perfil = async (req, res) => {
 
     const userData = user.toJSON();
 
+    // Los visitantes anónimos solamente reciben fotografías
+    // que no tienen copyright.
+    if (!req.session.user) {
+      userData.Posts = userData.Posts.map((post) => ({
+        ...post,
+        Photos: (post.Photos || []).filter(
+          (photo) => !photo.copyright
+        ),
+      }));
+    }
+
+    // Generar portada utilizando la primera fotografía visible.
     userData.Posts = userData.Posts.map((post) => ({
       ...post,
       portada:
-        post.Photos && post.Photos.length > 0 && post.Photos[0].photo
+        post.Photos &&
+        post.Photos.length > 0 &&
+        post.Photos[0].photo
           ? `data:image/jpeg;base64,${Buffer.from(
               post.Photos[0].photo
             ).toString("base64")}`

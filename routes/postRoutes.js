@@ -9,20 +9,27 @@ import * as reportController from "../controllers/reportController.js";
 
 const router = express.Router();
 
+// El listado general de publicaciones fue reemplazado por Descubrir.
+router.get("/", (req, res) => {
+  return res.redirect("/descubrir");
+});
+
+// Denunciar una publicación.
 router.post("/:idPost/denunciar", authMiddleware, reportController.crear);
 
-router.get("/", postController.index);
-
+// Crear publicaciones.
 router.get("/crear", authMiddleware, postController.getCrear);
 router.post("/crear", authMiddleware, postController.postCrear);
 
+// Ver una publicación.
 router.get("/:id", postController.show);
 
+// Editar y eliminar publicaciones.
 router.get("/:id/editar", authMiddleware, postController.getEditar);
 router.post("/:id/editar", authMiddleware, postController.postEditar);
 router.post("/:id/eliminar", authMiddleware, postController.eliminar);
 
-// Comentarios
+// Comentarios.
 router.post(
   "/:idPost/fotos/:idPhoto/comentarios",
   authMiddleware,
@@ -41,28 +48,28 @@ router.post(
   commentController.abrir
 );
 
-// Denunciar un comentario
+// Denunciar un comentario.
 router.post(
   "/:idPost/comentarios/:idComment/denunciar",
   authMiddleware,
   commentController.denunciar
 );
 
-// Eliminar un comentario que recibió denuncias
+// Eliminar un comentario denunciado.
 router.post(
   "/:idPost/comentarios/:idComment/eliminar-denunciado",
   authMiddleware,
   commentController.eliminarDenunciado
 );
 
-// Valoraciones
+// Valoraciones.
 router.post(
   "/:idPost/fotos/:idPhoto/rating",
   authMiddleware,
   ratingController.valorar
 );
 
-// ME INTERESA
+// Me interesa.
 router.post(
   "/:idPost/fotos/:idPhoto/interes",
   authMiddleware,

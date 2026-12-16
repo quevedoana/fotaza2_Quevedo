@@ -85,10 +85,18 @@ const generarImagenSrc = async (photo, userName) => {
 };
 
 // Relaciones compartidas por las secciones.
-const incluirDatos = () => [
+const incluirDatos = (esUsuarioRegistrado) => [
   {
     model: Photo,
     as: "Photos",
+    ...(esUsuarioRegistrado
+      ? {}
+      : {
+          where: {
+            copyright: false,
+          },
+          required: false,
+        }),
     include: [
       {
         model: Rating,
@@ -151,7 +159,7 @@ const prepararPublicaciones = async (posts) => {
         Number(data.idPost)
       );
 
-      // Generamos imageSrc para cada fotografía.
+      // Generamos imageSrc para cada fotografía visible.
       data.Photos = await Promise.all(
         data.Photos.map(async (foto) => ({
           ...foto,
@@ -174,20 +182,29 @@ const prepararPublicaciones = async (posts) => {
 };
 
 // Obtiene publicaciones activas.
-const obtenerPublicacionesActivas = async (where = {}) => {
+const obtenerPublicacionesActivas = async (
+  where = {},
+  esUsuarioRegistrado = false
+) => {
   return Post.findAll({
     where: {
       active: true,
       ...where,
     },
-    include: incluirDatos(),
+    include: incluirDatos(esUsuarioRegistrado),
   });
 };
 
 // HOME: publicaciones mejor valoradas primero.
 export const index = async (req, res) => {
   try {
-    const posts = await obtenerPublicacionesActivas();
+    const esUsuarioRegistrado = !!req.session.user;
+
+    const posts = await obtenerPublicacionesActivas(
+      {},
+      esUsuarioRegistrado
+    );
+
     const preparadas = await prepararPublicaciones(posts);
 
     const destacadas = preparadas
@@ -237,15 +254,13 @@ export const index = async (req, res) => {
       siguePersonas: false,
       descubrir: false,
     });
-
   } catch (err) {
     console.error("Error al cargar Home:", err);
     return res.status(500).send("Error al cargar las publicaciones");
   }
 };
 
-
- // MI FEED: publicaciones propias y de las personas que sigue el usuario.
+// MI FEED: publicaciones propias y de las personas que sigue el usuario.
 export const feed = async (req, res) => {
   try {
     if (!req.session.user) {
@@ -276,9 +291,12 @@ export const feed = async (req, res) => {
 
     const idsUnicos = [...new Set(idsAutores)];
 
-    const posts = await obtenerPublicacionesActivas({
-      idUser: idsUnicos,
-    });
+    const posts = await obtenerPublicacionesActivas(
+      {
+        idUser: idsUnicos,
+      },
+      true
+    );
 
     posts.sort(
       (a, b) => new Date(b.createdAt) - new Date(a.createdAt)
@@ -291,18 +309,21 @@ export const feed = async (req, res) => {
       title: "Mi Feed",
       posts: publicacionesPreparadas,
     });
-
   } catch (err) {
     console.error("Error al cargar Mi Feed:", err);
     return res.status(500).send("Error al cargar tu feed");
   }
 };
 
-
 // DESCUBRIR: todas las publicaciones activas, más recientes primero.
 export const descubrir = async (req, res) => {
   try {
-    const posts = await obtenerPublicacionesActivas();
+    const esUsuarioRegistrado = !!req.session.user;
+
+    const posts = await obtenerPublicacionesActivas(
+      {},
+      esUsuarioRegistrado
+    );
 
     posts.sort(
       (a, b) => new Date(b.createdAt) - new Date(a.createdAt)
@@ -315,7 +336,6 @@ export const descubrir = async (req, res) => {
       title: "Descubrir",
       posts: publicacionesPreparadas,
     });
-
   } catch (err) {
     console.error("Error al cargar Descubrir:", err);
     return res.status(500).send("Error al descubrir publicaciones");

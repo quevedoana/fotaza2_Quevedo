@@ -1,3 +1,4 @@
+
 import sharp from "sharp";
 
 import {
@@ -26,7 +27,7 @@ const convertirImagen = (base64) => {
   }
 
   const coincidencia = base64.match(
-    /^data:image\/(jpeg|jpg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/,
+    /^data:image\/(jpeg|jpg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/
   );
 
   if (!coincidencia) {
@@ -38,7 +39,7 @@ const convertirImagen = (base64) => {
   if (
     contenido.length % 4 !== 0 ||
     !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(
-      contenido,
+      contenido
     )
   ) {
     return null;
@@ -75,7 +76,7 @@ const generarImagenSrc = async (photo, userName) => {
         ">": "&gt;",
         '"': "&quot;",
         "'": "&apos;",
-      })[caracter],
+      })[caracter]
   );
 
   const metadata = await sharp(imagenOriginal).metadata();
@@ -160,7 +161,7 @@ export const postCrear = async (req, res) => {
   if (
     licenciasRecibidas.length !== imagenesRecibidas.length ||
     licenciasRecibidas.some(
-      (licencia) => licencia !== "true" && licencia !== "false",
+      (licencia) => licencia !== "true" && licencia !== "false"
     )
   ) {
     return res.status(400).render("posts/create", {
@@ -195,7 +196,7 @@ export const postCrear = async (req, res) => {
         idUser: req.session.user.idUser,
         active: true,
       },
-      { transaction },
+      { transaction }
     );
 
     // Guardar cada imagen con su licencia correspondiente.
@@ -207,7 +208,7 @@ export const postCrear = async (req, res) => {
           copyright: licenciasRecibidas[i] === "true",
           commentsActive: true,
         },
-        { transaction },
+        { transaction }
       );
     }
 
@@ -218,7 +219,7 @@ export const postCrear = async (req, res) => {
           etiquetas
             .split(",")
             .map((tag) => tag.trim().toLowerCase())
-            .filter((tag) => tag.length > 0),
+            .filter((tag) => tag.length > 0)
         ),
       ];
 
@@ -234,7 +235,7 @@ export const postCrear = async (req, res) => {
 
     await transaction.commit();
 
-    return res.redirect("/publicaciones");
+    return res.redirect("/descubrir");
   } catch (err) {
     await transaction.rollback();
 
@@ -307,7 +308,6 @@ export const show = async (req, res) => {
       return res.status(404).send("Publicación no encontrada.");
     }
 
-    // Solamente las denuncias pendientes bloquean la edición.
     const tieneDenunciaPendiente = await Report.findOne({
       where: {
         idPost: post.idPost,
@@ -322,7 +322,6 @@ export const show = async (req, res) => {
     const puedeEditar =
       !!esPropietario && post.active && !tieneDenunciaPendiente;
 
-    // Comprobar si el usuario actual ya denunció esta publicación.
     let yaDenuncio = false;
 
     if (req.session.user && !esPropietario) {
@@ -336,8 +335,6 @@ export const show = async (req, res) => {
       yaDenuncio = !!denunciaExistente;
     }
 
-    // Comprobar si el usuario actual ya manifestó interés en la primera foto.
-    // El interés se registra por fotografía, y el botón de la vista utiliza Photos[0].
     let yaManifestoInteres = false;
 
     if (req.session.user && !esPropietario && post.Photos?.length > 0) {
@@ -351,7 +348,6 @@ export const show = async (req, res) => {
       yaManifestoInteres = !!interesExistente;
     }
 
-    // Comprobar si el usuario sigue al autor.
     let yaLoSigo = false;
     let puedeSeguir = false;
 
@@ -367,7 +363,6 @@ export const show = async (req, res) => {
       puedeSeguir = true;
     }
 
-    // Obtener las colecciones del usuario para permitir guardar la publicación.
     let collections = [];
 
     if (req.session.user) {
@@ -382,17 +377,27 @@ export const show = async (req, res) => {
 
     const postData = post.toJSON();
 
-    // Generar las imágenes con sus respectivas marcas de agua.
+    // Los visitantes anónimos solamente reciben fotografías sin copyright.
+    if (!req.session.user) {
+      postData.Photos = (postData.Photos || []).filter(
+        (photo) => !photo.copyright
+      );
+    }
+
+    // Generar imágenes y marcas de agua para las fotografías visibles.
     postData.Photos = await Promise.all(
       postData.Photos.map(async (photo) => ({
         ...photo,
-        imageSrc: await generarImagenSrc(photo, postData.Author?.userName),
-      })),
+        imageSrc: await generarImagenSrc(
+          photo,
+          postData.Author?.userName
+        ),
+      }))
     );
 
-    const fotos = postData.Photos.map((photo) => photo.imageSrc).filter(
-      (foto) => foto !== null,
-    );
+    const fotos = postData.Photos
+      .map((photo) => photo.imageSrc)
+      .filter((foto) => foto !== null);
 
     return res.render("posts/show", {
       post: postData,
@@ -412,6 +417,8 @@ export const show = async (req, res) => {
 };
 
 // Listar publicaciones activas
+// Se conserva por compatibilidad, aunque el listado independiente
+// ahora redirige a Descubrir desde routes/postRoutes.js.
 export const index = async (req, res) => {
   try {
     const posts = await Post.findAll({
@@ -447,13 +454,21 @@ export const index = async (req, res) => {
     });
 
     const publicacionesEnRevision = new Set(
-      denunciasPendientes.map((report) => Number(report.idPost)),
+      denunciasPendientes.map((report) => Number(report.idPost))
     );
 
-    // Esperar a que se procesen las imágenes de todas las publicaciones.
     const postsConImagenes = await Promise.all(
       posts.map(async (post) => {
         const data = post.toJSON();
+
+        data.Photos = data.Photos || [];
+
+        // Los visitantes anónimos no reciben fotografías protegidas.
+        if (!req.session.user) {
+          data.Photos = data.Photos.filter(
+            (photo) => !photo.copyright
+          );
+        }
 
         let totalRatings = 0;
         let sumaRatings = 0;
@@ -465,26 +480,33 @@ export const index = async (req, res) => {
 
           sumaRatings += ratings.reduce(
             (sum, rating) => sum + Number(rating.score),
-            0,
+            0
           );
         });
 
         data.promedioRating =
-          totalRatings > 0 ? (sumaRatings / totalRatings).toFixed(1) : null;
+          totalRatings > 0
+            ? (sumaRatings / totalRatings).toFixed(1)
+            : null;
 
         data.cantidadValoraciones = totalRatings;
 
-        data.enRevision = publicacionesEnRevision.has(Number(data.idPost));
+        data.enRevision = publicacionesEnRevision.has(
+          Number(data.idPost)
+        );
 
         data.Photos = await Promise.all(
           data.Photos.map(async (photo) => ({
             ...photo,
-            imageSrc: await generarImagenSrc(photo, data.Author?.userName),
-          })),
+            imageSrc: await generarImagenSrc(
+              photo,
+              data.Author?.userName
+            ),
+          }))
         );
 
         return data;
-      }),
+      })
     );
 
     return res.render("posts/index", {
@@ -516,7 +538,7 @@ export const getEditar = async (req, res) => {
     });
 
     if (!post) {
-      return res.redirect("/publicaciones");
+      return res.redirect("/descubrir");
     }
 
     if (Number(post.idUser) !== Number(req.session.user.idUser)) {
@@ -534,7 +556,7 @@ export const getEditar = async (req, res) => {
       return res
         .status(403)
         .send(
-          "Esta publicación está bajo revisión por una denuncia. No podés editarla hasta que moderación resuelva el caso.",
+          "Esta publicación está bajo revisión por una denuncia. No podés editarla hasta que moderación resuelva el caso."
         );
     }
 
@@ -560,7 +582,7 @@ export const getEditar = async (req, res) => {
     });
   } catch (err) {
     console.error("Error al cargar formulario de edición:", err);
-    return res.redirect("/publicaciones");
+    return res.redirect("/descubrir");
   }
 };
 
@@ -594,7 +616,7 @@ export const postEditar = async (req, res) => {
     });
 
     if (!post) {
-      return res.redirect("/publicaciones");
+      return res.redirect("/descubrir");
     }
 
     if (Number(post.idUser) !== Number(req.session.user.idUser)) {
@@ -612,7 +634,7 @@ export const postEditar = async (req, res) => {
       return res
         .status(403)
         .send(
-          "No podés modificar una publicación que está bajo revisión por una denuncia.",
+          "No podés modificar una publicación que está bajo revisión por una denuncia."
         );
     }
 
@@ -629,7 +651,7 @@ export const postEditar = async (req, res) => {
           etiquetas
             .split(",")
             .map((tag) => tag.trim().toLowerCase())
-            .filter((tag) => tag),
+            .filter((tag) => tag)
         ),
       ];
 
@@ -642,10 +664,10 @@ export const postEditar = async (req, res) => {
       }
     }
 
-    return res.redirect("/publicaciones");
+    return res.redirect("/descubrir");
   } catch (err) {
     console.error("Error al editar publicación:", err);
-    return res.redirect("/publicaciones");
+    return res.redirect("/descubrir");
   }
 };
 
@@ -660,7 +682,7 @@ export const eliminar = async (req, res) => {
     });
 
     if (!post) {
-      return res.redirect("/publicaciones");
+      return res.redirect("/descubrir");
     }
 
     if (Number(post.idUser) !== Number(req.session.user.idUser)) {
@@ -685,9 +707,9 @@ export const eliminar = async (req, res) => {
 
     await post.destroy();
 
-    return res.redirect("/publicaciones");
+    return res.redirect("/descubrir");
   } catch (err) {
     console.error("Error al eliminar publicación:", err);
-    return res.redirect("/publicaciones");
+    return res.redirect("/descubrir");
   }
 };
