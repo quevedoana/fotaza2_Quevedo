@@ -8,6 +8,7 @@ const formPublicacion = document.getElementById("formPublicacion");
 const MAX_ANCHO = 700;
 const CALIDAD = 0.5;
 const MAX_IMAGENES = 10;
+const MAX_MARCA_AGUA = 200;
 
 let procesandoImagenes = false;
 
@@ -36,14 +37,14 @@ if (inputImagenes && preview && container && licenciasContainer) {
       try {
         const base64 = await procesarImagen(archivo);
 
-        // Guardar imagen procesada
+        // Guardar imagen procesada.
         const inputImagen = document.createElement("input");
         inputImagen.type = "hidden";
         inputImagen.name = "imagenesBase64";
         inputImagen.value = base64;
         container.appendChild(inputImagen);
 
-        // Vista previa
+        // Vista previa.
         const imgPreview = document.createElement("img");
         imgPreview.src = base64;
         imgPreview.alt = archivo.name;
@@ -51,10 +52,9 @@ if (inputImagenes && preview && container && licenciasContainer) {
           "width:80px;height:80px;object-fit:cover;border-radius:8px;";
         preview.appendChild(imgPreview);
 
-        // Contenedor de licencia
+        // Contenedor de licencia y marca de agua.
         const licenciaDiv = document.createElement("div");
-        licenciaDiv.className =
-          "bg-gray-700 rounded-lg p-4 space-y-2";
+        licenciaDiv.className = "bg-gray-700 rounded-lg p-4 space-y-3";
 
         const titulo = document.createElement("p");
         titulo.className = "text-white font-semibold text-sm";
@@ -88,9 +88,49 @@ if (inputImagenes && preview && container && licenciasContainer) {
         select.appendChild(opcionProtegida);
         select.appendChild(opcionLibre);
 
+        // Campo de marca de agua personalizado.
+        const marcaContainer = document.createElement("div");
+        marcaContainer.className = "space-y-1";
+        marcaContainer.hidden = true;
+
+        const marcaLabel = document.createElement("label");
+        marcaLabel.className = "block text-gray-300 text-sm";
+        marcaLabel.textContent = "Texto de la marca de agua";
+
+        const marcaInput = document.createElement("input");
+        marcaInput.type = "text";
+        marcaInput.name = "watermarkText";
+        marcaInput.maxLength = MAX_MARCA_AGUA;
+        marcaInput.placeholder = "Ej.: © Ana Quevedo - No utilizar sin autorización";
+        marcaInput.className =
+          "w-full bg-gray-800 text-white rounded-lg px-3 py-2 border border-gray-600";
+        marcaInput.autocomplete = "off";
+
+        const ayudaMarca = document.createElement("p");
+        ayudaMarca.className = "text-gray-400 text-xs";
+        ayudaMarca.textContent =
+          "Este texto aparecerá sobre la fotografía. Máximo 200 caracteres.";
+
+        marcaContainer.appendChild(marcaLabel);
+        marcaContainer.appendChild(marcaInput);
+        marcaContainer.appendChild(ayudaMarca);
+
+        // Mostrar u ocultar el campo según la licencia.
+        select.addEventListener("change", () => {
+          const tieneCopyright = select.value === "true";
+
+          marcaContainer.hidden = !tieneCopyright;
+          marcaInput.required = tieneCopyright;
+
+          if (!tieneCopyright) {
+            marcaInput.value = "";
+          }
+        });
+
         licenciaDiv.appendChild(titulo);
         licenciaDiv.appendChild(label);
         licenciaDiv.appendChild(select);
+        licenciaDiv.appendChild(marcaContainer);
 
         licenciasContainer.appendChild(licenciaDiv);
       } catch (error) {
@@ -103,7 +143,7 @@ if (inputImagenes && preview && container && licenciasContainer) {
   });
 }
 
-// Procesar y comprimir imagen
+// Procesar y comprimir imagen.
 function procesarImagen(archivo) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -147,7 +187,7 @@ function procesarImagen(archivo) {
   });
 }
 
-// Validar formulario antes de publicar
+// Validar formulario antes de publicar.
 if (formPublicacion) {
   formPublicacion.addEventListener("submit", (event) => {
     if (procesandoImagenes) {
@@ -164,6 +204,10 @@ if (formPublicacion) {
       ? licenciasContainer.querySelectorAll('select[name="copyright"]')
       : [];
 
+    const marcasAgua = licenciasContainer
+      ? licenciasContainer.querySelectorAll('input[name="watermarkText"]')
+      : [];
+
     if (imagenesGuardadas.length === 0) {
       event.preventDefault();
       alert("Debés seleccionar al menos una imagen.");
@@ -172,12 +216,26 @@ if (formPublicacion) {
 
     if (
       imagenesGuardadas.length !== licenciasSeleccionadas.length ||
-      Array.from(licenciasSeleccionadas).some(
-        (select) => !select.value
-      )
+      licenciasSeleccionadas.length !== marcasAgua.length ||
+      Array.from(licenciasSeleccionadas).some((select) => !select.value)
     ) {
       event.preventDefault();
       alert("Debés seleccionar la licencia de cada fotografía.");
+      return;
+    }
+
+    for (let i = 0; i < licenciasSeleccionadas.length; i++) {
+      if (
+        licenciasSeleccionadas[i].value === "true" &&
+        !marcasAgua[i].value.trim()
+      ) {
+        event.preventDefault();
+        alert(
+          `Debés escribir la marca de agua de la fotografía ${i + 1}.`
+        );
+        marcasAgua[i].focus();
+        return;
+      }
     }
   });
 }

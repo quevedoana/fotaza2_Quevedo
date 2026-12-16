@@ -1,6 +1,6 @@
-import { Model, DataTypes } from "sequelize";
-import sequelize from "../db/config.js"
 
+import { Model, DataTypes } from "sequelize";
+import sequelize from "../db/config.js";
 
 class Photo extends Model {}
 
@@ -10,31 +10,35 @@ Photo.init(
       type: DataTypes.INTEGER,
       allowNull: false,
       primaryKey: true,
-      unique:true,
+      unique: true,
       autoIncrement: true,
     },
     copyright: {
       type: DataTypes.BOOLEAN,
-      allowNull: false, 
+      allowNull: false,
     },
-    idPost:{
+    watermarkText: {
+      type: DataTypes.STRING(200),
+      allowNull: true,
+    },
+    idPost: {
       type: DataTypes.INTEGER,
       allowNull: false,
     },
-    commentsActive:{
+    commentsActive: {
       type: DataTypes.BOOLEAN,
       allowNull: false,
     },
-    photo:{
-      type:DataTypes.BLOB('long'),
+    photo: {
+      type: DataTypes.BLOB("long"),
       allowNull: false,
-
-    }   
+    },
   },
   {
-    sequelize, 
-    tableName: 'photos',
+    sequelize,
+    tableName: "photos",
     timestamps: true,
-  },
+  }
 );
+
 export default Photo;
