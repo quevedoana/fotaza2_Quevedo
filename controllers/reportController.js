@@ -1,4 +1,3 @@
-
 import {
   Report,
   Post,
@@ -22,13 +21,16 @@ const MOTIVOS_PERMITIDOS = [
 const obtenerTexto = (valor) =>
   typeof valor === "string" ? valor.trim() : "";
 
-// Obtiene las fotografías que tienen cuatro denunciantes distintos.
+// Obtiene las fotografías que tienen cuatro denunciantes distintos
+// y cuyas denuncias todavía están pendientes.
 const obtenerFotosConDenunciasSuficientes = (post) => {
   const fotos = post.Photos || [];
 
   return fotos.filter((foto) => {
     const denunciantes = new Set(
-      (foto.Reports || []).map((report) => Number(report.idUser))
+      (foto.Reports || [])
+        .filter((report) => report.status === "pending")
+        .map((report) => Number(report.idUser))
     );
 
     return denunciantes.size >= MIN_DENUNCIAS;
@@ -77,24 +79,30 @@ export const index = async (req, res) => {
         const data = post.toJSON();
 
         const fotosConDenuncias = obtenerFotosConDenunciasSuficientes(data)
-          .map((foto) => ({
-            ...foto,
-            Reports: (foto.Reports || []).filter(
+          .map((foto) => {
+            const reportesPendientes = (foto.Reports || []).filter(
               (report) => report.status === "pending"
-            ),
-          }))
+            );
+
+            // Preparar la imagen para que la vista de moderación pueda mostrarla.
+            const imagen = foto.photo
+              ? `data:image/jpeg;base64,${Buffer.from(foto.photo).toString("base64")}`
+              : null;
+
+            return {
+              ...foto,
+              imageSrc: imagen,
+              Reports: reportesPendientes,
+              cantidadDenunciantes: new Set(
+                reportesPendientes.map((report) => Number(report.idUser))
+              ).size,
+            };
+          })
           .filter((foto) => foto.Reports.length > 0);
 
         const cantidadDenunciantes = Math.max(
           0,
-          ...fotosConDenuncias.map(
-            (foto) =>
-              new Set(
-                (data.Photos.find(
-                  (original) => original.idPhoto === foto.idPhoto
-                )?.Reports || []).map((report) => Number(report.idUser))
-              ).size
-          )
+          ...fotosConDenuncias.map((foto) => foto.cantidadDenunciantes)
         );
 
         return {
@@ -138,7 +146,8 @@ export const crear = async (req, res) => {
       return res.redirect(`/publicaciones/${idPost}`);
     }
 
-    // Comprobar que la fotografía pertenece a esa publicación.
+    // Comprobar que la fotografía pertenece a esa publicación
+    // y obtener también al autor de la publicación.
     const foto = await Photo.findOne({
       where: {
         idPhoto: Number(idPhoto),
@@ -148,6 +157,13 @@ export const crear = async (req, res) => {
         {
           model: Post,
           as: "Post",
+          include: [
+            {
+              model: User,
+              as: "Author",
+              attributes: ["idUser", "userName", "fullName"],
+            },
+          ],
         },
       ],
     });
@@ -159,6 +175,7 @@ export const crear = async (req, res) => {
     }
 
     const post = foto.Post;
+    const autor = post.Author;
 
     // No permitir denunciar publicaciones propias.
     if (Number(post.idUser) === idUser) {
@@ -179,10 +196,11 @@ export const crear = async (req, res) => {
       return res.redirect(`/publicaciones/${idPost}`);
     }
 
-    // Contar denunciantes anteriores de esta fotografía.
+    // Contar denunciantes anteriores con denuncias pendientes.
     const denunciasAnteriores = await Report.findAll({
       where: {
         idPhoto: Number(idPhoto),
+        status: "pending",
       },
       attributes: ["idUser"],
     });
@@ -239,11 +257,14 @@ export const crear = async (req, res) => {
           await Notification.bulkCreate(
             moderadores.map((moderador) => ({
               idUser: moderador.idUser,
-              idActor: idUser,
+
+              // La persona relacionada es el dueño de la cuenta denunciada.
+              idActor: post.idUser,
+
               type: "moderation",
-              title: "Imagen pendiente de moderación",
-              message: `Una imagen de la publicación "${post.title}" alcanzó cuatro denunciantes diferentes.`,
-              link: "/moderacion",
+              title: "Cuenta pendiente de moderación",
+              message: `La cuenta @${autor?.userName || "usuario"} recibió suficientes denuncias en una de sus publicaciones y requiere revisión.`,
+              link: `/publicaciones/${post.idPost}`,
               read: false,
             }))
           );
@@ -269,7 +290,6 @@ export const crear = async (req, res) => {
     );
   }
 };
-
 // DAR DE BAJA UNA PUBLICACIÓN
 export const darDeBaja = async (req, res) => {
   try {
@@ -307,13 +327,7 @@ export const darDeBaja = async (req, res) => {
       post.toJSON()
     );
 
-    const fotoValida = fotosConDenuncias.some((foto) =>
-      (foto.Reports || []).some(
-        (report) => report.status === "pending"
-      )
-    );
-
-    if (!fotoValida) {
+    if (fotosConDenuncias.length === 0) {
       return res.status(400).send(
         "Ninguna fotografía de esta publicación cumple las condiciones para ser revisada."
       );
@@ -327,17 +341,25 @@ export const darDeBaja = async (req, res) => {
       );
     }
 
+    // Guardar los IDs de las fotografías que alcanzaron el umbral.
+    const idsFotosRevisadas = fotosConDenuncias.map((foto) =>
+      Number(foto.idPhoto)
+    );
+
     await sequelize.transaction(async (transaction) => {
       await post.update(
         { active: false },
         { transaction }
       );
 
+      // Solo se aceptan las denuncias de las fotografías que alcanzaron
+      // el umbral. No se alteran denuncias de otras fotografías del post.
       await Report.update(
         { status: "accepted" },
         {
           where: {
             idPost: Number(idPost),
+            idPhoto: idsFotosRevisadas,
             status: "pending",
           },
           transaction,

@@ -1,4 +1,3 @@
-
 import { Model, DataTypes } from "sequelize";
 import sequelize from "../db/config.js";
 
@@ -42,6 +41,13 @@ Report.init(
     sequelize,
     tableName: "Reports",
     timestamps: true,
+    indexes: [
+      {
+        name: "reports_id_photo_id_user_unique",
+        unique: true,
+        fields: ["idPhoto", "idUser"],
+      },
+    ],
   }
 );
 

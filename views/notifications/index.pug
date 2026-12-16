@@ -46,7 +46,7 @@ block content
                 p.text-gray-300.text-sm
                   | #{notification.message}
 
-                //- INFORMACIÓN DEL USUARIO QUE GENERÓ LA NOTIFICACIÓN
+                //- USUARIO RELACIONADO CON LA NOTIFICACIÓN
                 if notification.Actor
                   div.flex.flex-wrap.items-center.gap-3.mt-4
                     if notification.Actor.profilePhoto
@@ -59,8 +59,12 @@ block content
                         | #{(notification.Actor.userName || "U").charAt(0).toUpperCase()}
 
                     div
-                      p.text-gray-400.text-xs
-                        | Usuario relacionado
+                      if notification.type === "moderation"
+                        p.text-gray-400.text-xs
+                          | Cuenta denunciada
+                      else
+                        p.text-gray-400.text-xs
+                          | Usuario relacionado
 
                       a.text-indigo-300.font-semibold.text-sm(
                         href='/perfil/' + notification.Actor.idUser
@@ -92,7 +96,10 @@ block content
                     href=notification.link
                     class="hover:text-indigo-300"
                   )
-                    | Ver publicación →
+                    if notification.type === "moderation"
+                      | Revisar publicación →
+                    else
+                      | Ver publicación →
 
               //- MARCAR COMO LEÍDA
               if !notification.read
