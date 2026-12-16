@@ -2,6 +2,7 @@
 import {
   Report,
   Post,
+  Photo,
   User,
   Notification,
 } from "../models/index.js";
@@ -10,8 +11,31 @@ import sequelize from "../db/config.js";
 
 const MIN_DENUNCIAS = 4;
 
-// Mostrar publicaciones que alcanzaron cuatro denunciantes diferentes
-// y que todavía tienen al menos una denuncia pendiente.
+const MOTIVOS_PERMITIDOS = [
+  "Contenido inapropiado",
+  "Acoso o violencia",
+  "Spam o publicidad",
+  "Suplantación de identidad",
+  "Otro",
+];
+
+const obtenerTexto = (valor) =>
+  typeof valor === "string" ? valor.trim() : "";
+
+// Devuelve las fotografías que alcanzaron cuatro denunciantes distintos.
+const obtenerFotosConDenunciasSuficientes = (post) => {
+  const fotos = post.Photos || [];
+
+  return fotos.filter((foto) => {
+    const denunciantes = new Set(
+      (foto.Reports || []).map((report) => Number(report.idUser))
+    );
+
+    return denunciantes.size >= MIN_DENUNCIAS;
+  });
+};
+
+// PANEL DE MODERACIÓN
 export const index = async (req, res) => {
   try {
     const posts = await Post.findAll({
@@ -28,16 +52,21 @@ export const index = async (req, res) => {
           ],
         },
         {
-          model: Report,
-          as: "Reports",
+          model: Photo,
+          as: "Photos",
           include: [
             {
-              model: User,
-              as: "Reporter",
-              attributes: ["idUser", "userName"],
+              model: Report,
+              as: "Reports",
+              include: [
+                {
+                  model: User,
+                  as: "Reporter",
+                  attributes: ["idUser", "userName"],
+                },
+              ],
             },
           ],
-          order: [["createdAt", "ASC"]],
         },
       ],
       order: [["createdAt", "DESC"]],
@@ -47,43 +76,44 @@ export const index = async (req, res) => {
       .map((post) => {
         const data = post.toJSON();
 
-        const todasLasDenuncias = data.Reports || [];
+        const fotosConDenuncias = obtenerFotosConDenunciasSuficientes(data)
+          .map((foto) => ({
+            ...foto,
+            Reports: (foto.Reports || []).filter(
+              (report) => report.status === "pending"
+            ),
+          }))
+          .filter((foto) => foto.Reports.length > 0);
 
-        const reportesPendientes = todasLasDenuncias.filter(
-          (report) => report.status === "pending"
+        const cantidadDenunciantes = Math.max(
+          0,
+          ...fotosConDenuncias.map(
+            (foto) =>
+              new Set(
+                (data.Photos.find(
+                  (original) => original.idPhoto === foto.idPhoto
+                )?.Reports || []).map((report) => Number(report.idUser))
+              ).size
+          )
         );
-
-        const denunciantes = [
-          ...new Set(
-            todasLasDenuncias.map((report) =>
-              Number(report.idUser)
-            )
-          ),
-        ];
 
         return {
           ...data,
-          Reports: reportesPendientes,
-          cantidadDenuncias: todasLasDenuncias.length,
-          cantidadDenunciasPendientes: reportesPendientes.length,
-          cantidadDenunciantes: denunciantes.length,
+          Photos: fotosConDenuncias,
+          cantidadDenunciantes,
         };
       })
       .filter(
         (post) =>
           post.active &&
-          post.cantidadDenunciantes >= MIN_DENUNCIAS &&
-          post.cantidadDenunciasPendientes > 0
+          post.Photos.length > 0
       );
 
     return res.render("moderation/index", {
       posts: publicacionesDenunciadas,
     });
   } catch (error) {
-    console.error(
-      "Error al cargar las publicaciones denunciadas:",
-      error
-    );
+    console.error("Error al cargar las publicaciones denunciadas:", error);
 
     return res.status(500).send(
       "Error al cargar las denuncias."
@@ -91,107 +121,111 @@ export const index = async (req, res) => {
   }
 };
 
-// Crear una denuncia.
+// CREAR DENUNCIA DE UNA FOTOGRAFÍA
 export const crear = async (req, res) => {
+  const { idPost, idPhoto } = req.params;
+
   try {
-    const { idPost } = req.params;
-    const reason = req.body.reason?.trim();
-    const description = req.body.description?.trim() || null;
     const idUser = Number(req.session.user.idUser);
+    const reason = obtenerTexto(req.body.reason);
+    const description = obtenerTexto(req.body.description);
 
-    if (!reason) {
-      return res.status(400).send(
-        "Tenés que seleccionar un motivo."
-      );
+    if (!MOTIVOS_PERMITIDOS.includes(reason)) {
+      return res.redirect(`/publicaciones/${idPost}`);
     }
 
-    const post = await Post.findByPk(idPost);
+    if (description.length > 1000) {
+      return res.redirect(`/publicaciones/${idPost}`);
+    }
 
-    if (!post || !post.active) {
+    // Comprobar que la fotografía pertenece a esa publicación.
+    const foto = await Photo.findOne({
+      where: {
+        idPhoto: Number(idPhoto),
+        idPost: Number(idPost),
+      },
+      include: [
+        {
+          model: Post,
+          as: "Post",
+        },
+      ],
+    });
+
+    if (!foto || !foto.Post || !foto.Post.active) {
       return res.status(404).send(
-        "Publicación no encontrada."
+        "Fotografía o publicación no encontrada."
       );
     }
 
+    const post = foto.Post;
+
+    // No permitir denunciar publicaciones propias.
     if (Number(post.idUser) === idUser) {
       return res.status(403).send(
         "No podés denunciar tu propia publicación."
       );
     }
 
-    const existingReport = await Report.findOne({
+    // Evitar denuncias duplicadas del mismo usuario sobre la misma foto.
+    const denunciaExistente = await Report.findOne({
       where: {
-        idPost: Number(idPost),
+        idPhoto: Number(idPhoto),
         idUser,
       },
     });
 
-    if (existingReport) {
-      return res.status(409).send(
-        "Ya denunciaste esta publicación."
-      );
+    if (denunciaExistente) {
+      return res.redirect(`/publicaciones/${idPost}`);
     }
 
+    // Contar denunciantes anteriores de ESTA fotografía.
     const denunciasAnteriores = await Report.findAll({
       where: {
-        idPost: Number(idPost),
+        idPhoto: Number(idPhoto),
       },
-      attributes: ["idUser", "status"],
+      attributes: ["idUser"],
     });
 
     const denunciantesAnteriores = new Set(
-      denunciasAnteriores.map((report) =>
-        Number(report.idUser)
-      )
+      denunciasAnteriores.map((report) => Number(report.idUser))
     );
 
-    const cantidadDenunciantesAnterior =
-      denunciantesAnteriores.size;
-
-    const habiaDenunciasPendientes =
-      denunciasAnteriores.some(
-        (report) => report.status === "pending"
-      );
+    const cantidadAnterior = denunciantesAnteriores.size;
 
     await Report.create({
       idPost: Number(idPost),
+      idPhoto: Number(idPhoto),
       idUser,
       reason,
-      description,
+      description: description || null,
       status: "pending",
     });
 
-    // Notificar al autor cuando comienza un nuevo período de revisión.
-    if (!habiaDenunciasPendientes) {
-      try {
-        await Notification.create({
-          idUser: post.idUser,
-          idActor: idUser,
-          type: "report",
-          title: "Tu publicación recibió una denuncia",
-          message: `@${req.session.user.userName} denunció tu publicación "${post.title}". Mientras haya denuncias pendientes, no podrás editarla.`,
-          link: `/publicaciones/${post.idPost}`,
-          read: false,
-        });
-      } catch (notificationError) {
-        console.error(
-          "Error al crear notificación para el autor:",
-          notificationError
-        );
-      }
+    // Notificar al autor de la publicación.
+    try {
+      await Notification.create({
+        idUser: post.idUser,
+        idActor: idUser,
+        type: "report",
+        title: "Una imagen de tu publicación recibió una denuncia",
+        message: `@${req.session.user.userName} denunció una fotografía de tu publicación "${post.title}".`,
+        link: `/publicaciones/${post.idPost}`,
+        read: false,
+      });
+    } catch (notificationError) {
+      console.error(
+        "Error al crear notificación para el autor:",
+        notificationError
+      );
     }
 
+    // Avisar a moderación cuando esta fotografía alcanza cuatro denunciantes.
     const alcanzaElMinimo =
-      cantidadDenunciantesAnterior + 1 >= MIN_DENUNCIAS;
+      cantidadAnterior < MIN_DENUNCIAS &&
+      cantidadAnterior + 1 >= MIN_DENUNCIAS;
 
-    const debeNotificarModeradores =
-      alcanzaElMinimo &&
-      (
-        cantidadDenunciantesAnterior < MIN_DENUNCIAS ||
-        !habiaDenunciasPendientes
-      );
-
-    if (debeNotificarModeradores) {
+    if (alcanzaElMinimo) {
       try {
         const moderadores = await User.findAll({
           where: {
@@ -202,19 +236,17 @@ export const crear = async (req, res) => {
         });
 
         if (moderadores.length > 0) {
-          const notificaciones = moderadores.map(
-            (moderador) => ({
+          await Notification.bulkCreate(
+            moderadores.map((moderador) => ({
               idUser: moderador.idUser,
               idActor: idUser,
               type: "moderation",
-              title: "Nueva publicación para revisar",
-              message: `La publicación "${post.title}" alcanzó cuatro denunciantes diferentes y necesita revisión.`,
+              title: "Imagen pendiente de moderación",
+              message: `Una imagen de la publicación "${post.title}" alcanzó cuatro denunciantes diferentes.`,
               link: "/moderacion",
               read: false,
-            })
+            }))
           );
-
-          await Notification.bulkCreate(notificaciones);
         }
       } catch (notificationError) {
         console.error(
@@ -229,9 +261,7 @@ export const crear = async (req, res) => {
     console.error("Error al crear la denuncia:", error);
 
     if (error.name === "SequelizeUniqueConstraintError") {
-      return res.status(409).send(
-        "Ya denunciaste esta publicación."
-      );
+      return res.redirect(`/publicaciones/${idPost}`);
     }
 
     return res.status(500).send(
@@ -240,13 +270,26 @@ export const crear = async (req, res) => {
   }
 };
 
-// Dar de baja una publicación.
+// DAR DE BAJA UNA PUBLICACIÓN
 export const darDeBaja = async (req, res) => {
   try {
     const { idPost } = req.params;
     const idModerador = Number(req.session.user.idUser);
 
-    const post = await Post.findByPk(idPost);
+    const post = await Post.findByPk(idPost, {
+      include: [
+        {
+          model: Photo,
+          as: "Photos",
+          include: [
+            {
+              model: Report,
+              as: "Reports",
+            },
+          ],
+        },
+      ],
+    });
 
     if (!post) {
       return res.status(404).send(
@@ -260,29 +303,19 @@ export const darDeBaja = async (req, res) => {
       );
     }
 
-    const todasLasDenuncias = await Report.findAll({
-      where: {
-        idPost: Number(idPost),
-      },
-      attributes: ["idUser", "status"],
-    });
+    const fotosConDenuncias = obtenerFotosConDenunciasSuficientes(
+      post.toJSON()
+    );
 
-    const denunciantes = new Set(
-      todasLasDenuncias.map((report) =>
-        Number(report.idUser)
+    const fotoValida = fotosConDenuncias.some((foto) =>
+      (foto.Reports || []).some(
+        (report) => report.status === "pending"
       )
     );
 
-    const tieneDenunciasPendientes = todasLasDenuncias.some(
-      (report) => report.status === "pending"
-    );
-
-    if (
-      denunciantes.size < MIN_DENUNCIAS ||
-      !tieneDenunciasPendientes
-    ) {
+    if (!fotoValida) {
       return res.status(400).send(
-        "La publicación no cumple las condiciones para ser dada de baja."
+        "Ninguna fotografía de esta publicación cumple las condiciones para ser revisada."
       );
     }
 
@@ -342,10 +375,7 @@ export const darDeBaja = async (req, res) => {
 
     return res.redirect("/moderacion");
   } catch (error) {
-    console.error(
-      "Error al dar de baja la publicación:",
-      error
-    );
+    console.error("Error al dar de baja la publicación:", error);
 
     return res.status(500).send(
       "Error al dar de baja la publicación."
@@ -353,7 +383,7 @@ export const darDeBaja = async (req, res) => {
   }
 };
 
-// Desestimar UNA denuncia individual.
+// DESESTIMAR UNA DENUNCIA INDIVIDUAL
 export const desestimar = async (req, res) => {
   try {
     const { idPost, idReport } = req.params;
@@ -395,10 +425,7 @@ export const desestimar = async (req, res) => {
 
     return res.redirect("/moderacion");
   } catch (error) {
-    console.error(
-      "Error al desestimar la denuncia:",
-      error
-    );
+    console.error("Error al desestimar la denuncia:", error);
 
     return res.status(500).send(
       "Error al desestimar la denuncia."

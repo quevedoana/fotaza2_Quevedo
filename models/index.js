@@ -135,11 +135,38 @@ Post.belongsToMany(Collection, {
 });
 
 // DENUNCIAS DE PUBLICACIONES
-Post.hasMany(Report, { foreignKey: "idPost", as: "Reports" });
-Report.belongsTo(Post, { foreignKey: "idPost", as: "Post" });
 
-User.hasMany(Report, { foreignKey: "idUser", as: "Reports" });
-Report.belongsTo(User, { foreignKey: "idUser", as: "Reporter" });
+// DENUNCIAS DE FOTOGRAFÍAS
+Photo.hasMany(Report, {
+  foreignKey: "idPhoto",
+  as: "Reports",
+});
+
+Report.belongsTo(Photo, {
+  foreignKey: "idPhoto",
+  as: "Photo",
+});
+
+Post.hasMany(Report, {
+  foreignKey: "idPost",
+  as: "Reports",
+});
+
+Report.belongsTo(Post, {
+  foreignKey: "idPost",
+  as: "Post",
+});
+
+User.hasMany(Report, {
+  foreignKey: "idUser",
+  as: "Reports",
+});
+
+Report.belongsTo(User, {
+  foreignKey: "idUser",
+  as: "Reporter",
+});
+
 
 // NOTIFICACIONES
 User.hasMany(Notification, {

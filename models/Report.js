@@ -16,6 +16,10 @@ Report.init(
       type: DataTypes.INTEGER,
       allowNull: false,
     },
+    idPhoto: {
+      type: DataTypes.INTEGER,
+      allowNull: false,
+    },
     idUser: {
       type: DataTypes.INTEGER,
       allowNull: false,
@@ -38,12 +42,6 @@ Report.init(
     sequelize,
     tableName: "Reports",
     timestamps: true,
-    indexes: [
-      {
-        unique: true,
-        fields: ["idPost", "idUser"],
-      },
-    ],
   }
 );
 

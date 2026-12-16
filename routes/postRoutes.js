@@ -14,8 +14,12 @@ router.get("/", (req, res) => {
   return res.redirect("/descubrir");
 });
 
-// Denunciar una publicación.
-router.post("/:idPost/denunciar", authMiddleware, reportController.crear);
+// Denunciar una fotografía.
+router.post(
+  "/:idPost/fotos/:idPhoto/denunciar",
+  authMiddleware,
+  reportController.crear
+);
 
 // Crear publicaciones.
 router.get("/crear", authMiddleware, postController.getCrear);
