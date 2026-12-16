@@ -30,7 +30,9 @@ router.get("/etiquetas/:tag", (req, res) => {
   );
 });
 
-// Página principal
+// Secciones principales
+router.get("/feed", homeController.feed);
+router.get("/descubrir", homeController.descubrir);
 router.get("/", homeController.index);
 
 export default router;

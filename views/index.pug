@@ -2,216 +2,288 @@
 extends layout
 
 block metadata
-  title Inicio | Fotaza2
+  title Fotaza 2 | Fotografía que conecta
 
 block content
-  div.container.mx-auto.px-4.py-8
 
-    //- ENCABEZADO
-    div.flex.flex-col.justify-between.gap-4.mb-10(class='sm:flex-row sm:items-center')
+  //- PORTADA PRINCIPAL
+  if !feed && !descubrir
+    section(class='relative overflow-hidden bg-gray-950')
+      div(class='absolute inset-0 opacity-30')
+        div(class='absolute inset-0 bg-gradient-to-r from-indigo-950 via-gray-950 to-purple-950')
+
+      div(class='relative max-w-7xl mx-auto px-6 py-20 lg:py-28')
+        div(class='max-w-3xl')
+          p(class='text-indigo-400 text-sm font-bold uppercase tracking-widest mb-5')
+            | FOTAZA 2 · COMUNIDAD FOTOGRÁFICA
+
+          h1(class='text-white font-black leading-tight mb-6 text-5xl md:text-7xl')
+            | Cada imagen
+            span(class='block text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-purple-400')
+              | cuenta una historia.
+
+          p(class='text-gray-300 text-lg leading-relaxed max-w-xl mb-9')
+            | Explorá fotografías increíbles, descubrí nuevos talentos y encontrá inspiración en cada mirada.
+
+          div(class='flex flex-wrap gap-3')
+            a(
+              href='/descubrir'
+              class='inline-flex items-center gap-2 bg-indigo-600 text-white rounded-xl px-7 py-4 font-bold shadow-lg hover:bg-indigo-500 hover:-translate-y-1 transition-all'
+            )
+              | Explorar fotografías
+              span
+                | →
+
+            if currentUser
+              a(
+                href='/publicaciones/crear'
+                class='inline-flex items-center gap-2 bg-white/10 text-white border border-white/20 rounded-xl px-7 py-4 font-semibold hover:bg-white/20 transition-all'
+              )
+                | + Compartir fotografía
+            else
+              a(
+                href='/registro'
+                class='inline-flex items-center gap-2 text-white border border-white/30 rounded-xl px-7 py-4 font-semibold hover:bg-white/10 transition-all'
+              )
+                | Unite a la comunidad
+
+      div(class='h-1 bg-gradient-to-r from-indigo-600 via-purple-500 to-transparent')
+
+  //- ENCABEZADO DE SECCIONES
+  section(class='max-w-7xl mx-auto px-4 pt-10 pb-6')
+    div(class='flex flex-col justify-between gap-5 sm:flex-row sm:items-end')
+
       div
-        p.text-indigo-400.text-sm.font-semibold.uppercase.tracking-widest.mb-2
-          | Comunidad Fotaza2
-
         if feed
-          h1.text-white.text-3xl.font-bold
-            | Tu feed
+          p(class='text-indigo-400 text-xs font-bold uppercase tracking-widest mb-3')
+            | TU COMUNIDAD
 
-          if !siguePersonas
-            p.text-gray-400.mt-2
-              | Todavía no seguís a nadie. Mientras tanto, descubrí publicaciones de la comunidad.
+          h1(class='text-white text-3xl font-black')
+            | Mi Feed
+
+          if siguePersonas
+            p(class='text-gray-400 mt-2')
+              | Las últimas fotografías de las personas que seguís.
           else
-            p.text-gray-400.mt-2
-              | Publicaciones de las personas que seguís.
+            p(class='text-gray-400 mt-2')
+              | Seguí fotógrafos para ver sus publicaciones acá.
+
+        else if descubrir
+          p(class='text-purple-400 text-xs font-bold uppercase tracking-widest mb-3')
+            | NUEVAS MIRADAS
+
+          h1(class='text-white text-3xl font-black')
+            | Descubrir
+
+          p(class='text-gray-400 mt-2')
+            | Inspirate con fotografías de toda la comunidad.
 
         else
-          h1.text-white.text-3xl.font-bold
-            | Explorar publicaciones
+          p(class='text-indigo-400 text-xs font-bold uppercase tracking-widest mb-3')
+            | SELECCIÓN DE LA COMUNIDAD
 
-          p.text-gray-400.mt-2
-            | Descubrí fotografías y compartí tus momentos favoritos.
+          h2(class='text-white text-3xl font-black')
+            | Fotografías para inspirarte
+
+          p(class='text-gray-400 mt-2')
+            | Las imágenes mejor valoradas y nuevos descubrimientos.
 
       if currentUser
         a(
           href='/publicaciones/crear'
-          class='inline-flex items-center justify-center gap-2 bg-indigo-600 text-white rounded-xl px-5 py-3 font-medium shadow-lg hover:bg-indigo-500 transition-all'
+          class='inline-flex items-center justify-center gap-2 bg-indigo-600 text-white rounded-xl px-5 py-3 font-semibold shadow-lg hover:bg-indigo-500 hover:-translate-y-1 transition-all'
         )
-          span.text-xl +
-          | Nueva publicación
+          span(class='text-xl')
+            | +
+          | Publicar fotografía
 
-    div.h-px.bg-gradient-to-r.from-transparent.via-indigo-500.to-transparent.mb-10
+  //- GALERÍA
+  if posts && posts.length > 0
+    section(class='max-w-7xl mx-auto px-4 pb-16')
+      div(class='grid gap-5 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3')
 
-    //- PUBLICACIONES
-    if posts && posts.length > 0
-      div.max-w-3xl.mx-auto.space-y-8
-
-        each post in posts
-
-          div.bg-gray-800.rounded-2xl.overflow-hidden.border.border-gray-700.shadow-lg.transition-all(
-            class='hover:border-indigo-500 hover:shadow-xl'
+        each post, i in posts
+          article(
+            class='group relative bg-gray-900 rounded-2xl overflow-hidden border border-gray-800 shadow-lg hover:border-indigo-500/70 hover:shadow-indigo-950/40 hover:-translate-y-1 transition-all duration-300'
           )
 
-            //- CABECERA
-            div.p-4.flex.items-center.justify-between.gap-3.border-b.border-gray-700
-
-              div.flex.items-center.gap-3.min-w-0
-
-                div.w-11.h-11.rounded-full.bg-indigo-900.flex.items-center.justify-center.text-indigo-300.font-bold.text-lg.flex-shrink-0
-                  if post.Author && post.Author.userName
-                    = post.Author.userName.charAt(0).toUpperCase()
-                  else
-                    | ?
-
-                div.min-w-0
-                  if post.Author
-                    a.text-white.font-semibold.block.truncate(
-                      href='/perfil/' + post.Author.idUser
-                      class='hover:text-indigo-300'
-                    )
-                      | @#{post.Author.userName}
-                  else
-                    span.text-gray-400
-                      | Usuario desconocido
-
-              span.text-gray-500.text-sm.flex-shrink-0
-                = new Date(post.createdAt).toLocaleDateString()
-
             //- IMAGEN
-            a.block.relative.bg-gray-950.overflow-hidden(
+            a(
               href='/publicaciones/' + post.idPost
+              class='block relative overflow-hidden bg-gray-950'
             )
               if post.portada
-                img.w-full.object-contain(
-                  style="max-height: 650px; min-height: 220px;"
+                img(
                   src=post.portada
                   alt=post.title
                   loading='lazy'
+                  class='w-full h-72 object-cover transition-transform duration-700 group-hover:scale-105'
                 )
               else
-                div.w-full.h-64.flex.flex-col.items-center.justify-center.text-gray-500.gap-3
-                  span.text-5xl
+                div(class='h-72 flex items-center justify-center text-gray-600')
+                  span(class='text-6xl')
                     | ◇
-                  p
-                    | Esta publicación no tiene imágenes
 
-            //- CONTENIDO
-            div.p-5
+              //- GRADIENTE SOBRE LA IMAGEN
+              div(class='absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-80')
 
-              h2.text-white.text-2xl.font-bold.mb-3
+              //- AUTOR SOBRE LA IMAGEN
+              div(class='absolute bottom-0 left-0 right-0 p-4')
+                if post.Author
+                  div(class='flex items-center gap-3')
+                    div(class='w-9 h-9 rounded-full bg-indigo-600 flex items-center justify-center text-white font-bold border border-white/30')
+                      = post.Author.userName.charAt(0).toUpperCase()
+
+                    div(class='min-w-0')
+                      p(class='text-white text-sm font-semibold truncate')
+                        | @#{post.Author.userName}
+
+                      p(class='text-gray-300 text-xs')
+                        = new Date(post.createdAt).toLocaleDateString()
+
+            //- INFORMACIÓN
+            div(class='p-5')
+              if currentUser && Number(currentUser.idUser) === Number(post.idUser) && post.enRevision
+                div(class='rounded-lg bg-yellow-900/30 border border-yellow-700/50 p-3 mb-4')
+                  p(class='text-yellow-300 text-sm font-semibold')
+                    | ⚠ Publicación bajo revisión
+
+                  p(class='text-yellow-100 text-xs mt-1')
+                    | No podrás editarla hasta que moderación resuelva el caso.
+
+              h2(class='text-white text-xl font-bold mb-2 line-clamp-2')
                 = post.title
 
-              //- AVISO DE REVISIÓN
-              if currentUser && Number(currentUser.idUser) === Number(post.idUser) && post.enRevision
-                div.flex.gap-3.items-start.rounded-xl.p-4.mb-4(
-                  class='bg-yellow-900/30 border border-yellow-700/60'
-                )
-                  div.text-yellow-400.text-xl
-                    | ⚠
-
-                  div
-                    p.text-yellow-300.font-semibold.text-sm
-                      | Publicación bajo revisión
-
-                    p.text-yellow-100.text-xs.mt-1
-                      | Recibió una denuncia y no podrás editarla hasta que moderación resuelva el caso.
-
-              //- DESCRIPCIÓN
               if post.description
-                p.text-gray-400.leading-relaxed.mb-5
+                p(class='text-gray-400 text-sm leading-relaxed mb-4 line-clamp-3')
                   = post.description
 
               //- VALORACIONES
-              div.flex.flex-wrap.items-center.gap-3.mb-5
-
+              div(class='flex items-center justify-between gap-3 mb-4')
                 if post.promedioRating
-                  div.inline-flex.items-center.gap-2.bg-gray-700.rounded-lg.px-3.py-2
-                    span.text-yellow-400.text-lg
+                  div(class='flex items-center gap-2')
+                    span(class='text-yellow-400 text-xl')
                       | ★
 
-                    span.text-white.font-semibold
+                    span(class='text-white font-bold')
                       | #{post.promedioRating}/5
 
-                    span.text-gray-400.text-xs
-                      | Valoración
-
+                    span(class='text-gray-500 text-xs')
+                      | (#{post.cantidadValoraciones || 0} valoraciones)
                 else
-                  div.inline-flex.items-center.gap-2.bg-gray-700.rounded-lg.px-3.py-2
-                    span.text-gray-500.text-lg
-                      | ★
+                  div(class='flex items-center gap-2')
+                    span(class='text-gray-500 text-xl')
+                      | ☆
 
-                    span.text-gray-400.text-sm
+                    span(class='text-gray-400 text-xs')
                       | Sin valoraciones
+
+                span(class='text-gray-500 text-xs')
+                  | #{post.Photos ? post.Photos.length : 0} fotos
 
               //- ETIQUETAS
               if post.Tags && post.Tags.length > 0
-                div.flex.flex-wrap.gap-2.mb-5
-
-                  each tag in post.Tags.slice(0, 5)
+                div(class='flex flex-wrap gap-2 mb-4')
+                  each tag in post.Tags.slice(0, 4)
                     a(
-                      href='/etiquetas/' + encodeURIComponent(tag.nameTag)
-                      class='text-indigo-300 bg-indigo-950 border border-indigo-900 text-xs px-3 py-1 rounded-full hover:bg-indigo-900 hover:border-indigo-500 transition-colors'
+                      href='/search?tag=' + encodeURIComponent(tag.nameTag)
+                      class='rounded-full bg-indigo-950/70 border border-indigo-900 text-indigo-300 text-xs px-3 py-1 hover:bg-indigo-800 hover:text-white transition-colors'
                     )
                       | ##{tag.nameTag}
 
               //- ACCIONES
-              div.flex.flex-wrap.gap-2.pt-4.border-t.border-gray-700
-
-                a.flex-1.text-center.bg-indigo-600.text-white.rounded-xl.py-3.text-sm.font-semibold(
+              div(class='flex flex-wrap gap-2 pt-3 border-t border-gray-800')
+                a(
                   href='/publicaciones/' + post.idPost
-                  class='hover:bg-indigo-500 transition-colors'
+                  class='flex-1 text-center bg-indigo-600 text-white rounded-lg py-2.5 text-sm font-semibold hover:bg-indigo-500 transition-colors'
                 )
-                  | Ver publicación
+                  | Ver fotografía
 
                 if currentUser && Number(currentUser.idUser) === Number(post.idUser)
-
                   if !post.enRevision
-                    a.flex-1.text-center.bg-gray-700.text-gray-200.rounded-xl.py-3.text-sm.font-medium(
+                    a(
                       href='/publicaciones/' + post.idPost + '/editar'
-                      class='hover:bg-gray-600 transition-colors'
+                      class='text-center bg-gray-800 text-gray-200 rounded-lg px-4 py-2.5 text-sm hover:bg-gray-700 transition-colors'
                     )
                       | Editar
 
-                  form.flex-1(
+                  form(
                     action='/publicaciones/' + post.idPost + '/eliminar'
                     method='POST'
                     onsubmit="return confirm('¿Seguro que querés eliminar esta publicación?')"
                   )
-                    button.w-full.rounded-xl.py-3.text-sm.font-medium(
+                    button(
                       type='submit'
-                      class='bg-rose-900 text-rose-200 hover:bg-rose-800 transition-colors'
+                      class='bg-rose-950 text-rose-300 rounded-lg px-4 py-2.5 text-sm hover:bg-rose-900 transition-colors'
                     )
                       | Eliminar
 
-    else
+  else
+    //- ESTADOS VACÍOS
+    section(class='max-w-3xl mx-auto px-4 py-16')
+      div(class='relative overflow-hidden bg-gray-900 border border-gray-800 rounded-3xl p-10 text-center shadow-xl')
+        div(class='absolute inset-0 bg-gradient-to-br from-indigo-950/40 to-purple-950/20')
 
-      //- ESTADO VACÍO
-      div.max-w-xl.mx-auto.bg-gray-800.border.border-gray-700.rounded-2xl.p-10.text-center.shadow-lg
+        div(class='relative')
+          div(class='w-20 h-20 mx-auto rounded-2xl bg-indigo-950 border border-indigo-800 flex items-center justify-center mb-7')
+            span(class='text-indigo-300 text-4xl')
+              | ◇
 
-        div.w-20.h-20.mx-auto.rounded-full.bg-indigo-950.flex.items-center.justify-center.mb-6
-          span.text-indigo-300.text-4xl
-            | ◇
+          if feed && !siguePersonas
+            h2(class='text-white text-2xl font-bold mb-3')
+              | Tu feed está esperando nuevas miradas
 
-        h2.text-white.text-2xl.font-bold.mb-3
-          | Todavía no hay publicaciones
+            p(class='text-gray-400 leading-relaxed max-w-md mx-auto mb-8')
+              | Todavía no seguís a nadie. Explorá la comunidad y seguí a tus fotógrafos favoritos para ver sus publicaciones acá.
 
-        if feed && !siguePersonas
-          p.text-gray-400.mb-8
-            | Seguí a otros usuarios para ver sus publicaciones en tu feed.
+            a(
+              href='/descubrir'
+              class='inline-flex items-center justify-center bg-indigo-600 text-white rounded-xl px-7 py-3 font-semibold hover:bg-indigo-500 transition-colors'
+            )
+              | Descubrir fotógrafos
 
-        else
-          p.text-gray-400.mb-8
-            | Este espacio está esperando nuevas fotografías.
+          else if feed
+            h2(class='text-white text-2xl font-bold mb-3')
+              | Todavía no hay fotografías nuevas
 
-        if currentUser
-          a.inline-flex.items-center.justify-center.bg-indigo-600.text-white.rounded-xl.px-6.py-3.font-semibold(
-            href='/publicaciones/crear'
-            class='hover:bg-indigo-500 transition-colors'
-          )
-            | Crear publicación
+            p(class='text-gray-400 mb-8')
+              | Las personas que seguís todavía no publicaron contenido nuevo.
 
-        else
-          a.inline-flex.items-center.justify-center.bg-indigo-600.text-white.rounded-xl.px-6.py-3.font-semibold(
-            href='/login'
-            class='hover:bg-indigo-500 transition-colors'
-          )
-            | Iniciar sesión
+            a(
+              href='/descubrir'
+              class='inline-flex items-center justify-center bg-indigo-600 text-white rounded-xl px-7 py-3 font-semibold hover:bg-indigo-500 transition-colors'
+            )
+              | Explorar la comunidad
+
+          else if descubrir
+            h2(class='text-white text-2xl font-bold mb-3')
+              | Todavía no hay fotografías para descubrir
+
+            p(class='text-gray-400 mb-8')
+              | Cuando la comunidad comparta nuevas imágenes, vas a encontrarlas acá.
+
+            a(
+              href='/'
+              class='inline-flex items-center justify-center bg-indigo-600 text-white rounded-xl px-7 py-3 font-semibold hover:bg-indigo-500 transition-colors'
+            )
+              | Volver al inicio
+
+          else
+            h2(class='text-white text-2xl font-bold mb-3')
+              | La comunidad está por comenzar
+
+            p(class='text-gray-400 max-w-md mx-auto mb-8')
+              | Todavía no hay publicaciones. Sé parte de las primeras personas en compartir una fotografía.
+
+            if currentUser
+              a(
+                href='/publicaciones/crear'
+                class='inline-flex items-center justify-center bg-indigo-600 text-white rounded-xl px-7 py-3 font-semibold hover:bg-indigo-500 transition-colors'
+              )
+                | Compartir mi primera fotografía
+            else
+              a(
+                href='/registro'
+                class='inline-flex items-center justify-center bg-indigo-600 text-white rounded-xl px-7 py-3 font-semibold hover:bg-indigo-500 transition-colors'
+              )
+                | Crear mi cuenta

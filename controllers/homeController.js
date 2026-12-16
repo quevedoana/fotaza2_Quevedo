@@ -10,7 +10,45 @@ import {
 
 import sequelize from "../db/config.js";
 
-// Prepara las publicaciones, imágenes y valoraciones.
+const CANTIDAD_PUBLICACIONES = 12;
+const MAX_DESTACADAS = 8;
+const MIN_VALORACIONES = 3;
+
+// Mezcla publicaciones aleatoriamente.
+const mezclar = (array) => {
+  const resultado = [...array];
+
+  for (let i = resultado.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [resultado[i], resultado[j]] = [resultado[j], resultado[i]];
+  }
+
+  return resultado;
+};
+
+// Relaciones compartidas por las tres secciones.
+const incluirDatos = () => [
+  {
+    model: Photo,
+    as: "Photos",
+    include: [
+      {
+        model: Rating,
+        as: "Ratings",
+      },
+    ],
+  },
+  {
+    model: User,
+    as: "Author",
+  },
+  {
+    model: Tag,
+    as: "Tags",
+  },
+];
+
+// Prepara los datos que necesita la vista.
 const prepararPublicaciones = async (posts) => {
   const denunciasPendientes = await Report.findAll({
     where: {
@@ -33,9 +71,7 @@ const prepararPublicaciones = async (posts) => {
     data.Tags = data.Tags || [];
 
     data.Photos.forEach((foto) => {
-      const valoraciones = foto.Ratings || [];
-
-      valoraciones.forEach((rating) => {
+      (foto.Ratings || []).forEach((rating) => {
         const puntaje = Number(rating.score);
 
         if (Number.isFinite(puntaje)) {
@@ -67,55 +103,84 @@ const prepararPublicaciones = async (posts) => {
   });
 };
 
-// Relaciones necesarias para traer las publicaciones.
-const incluirDatos = () => [
-  {
-    model: Photo,
-    as: "Photos",
-    include: [
-      {
-        model: Rating,
-        as: "Ratings",
-      },
-    ],
-  },
-  {
-    model: User,
-    as: "Author",
-  },
-  {
-    model: Tag,
-    as: "Tags",
-  },
-];
+// Obtiene todas las publicaciones activas.
+const obtenerPublicacionesActivas = async (where = {}) => {
+  return Post.findAll({
+    where: {
+      active: true,
+      ...where,
+    },
+    include: incluirDatos(),
+  });
+};
 
-// Página principal.
+// HOME: publicaciones generales, priorizando las mejor valoradas.
 export const index = async (req, res) => {
   try {
-    let posts = [];
+    const posts = await obtenerPublicacionesActivas();
+    const preparadas = await prepararPublicaciones(posts);
 
-    // Solamente publicaciones activas.
-    const filtroActivas = {
-      active: true,
-    };
+    const destacadas = preparadas
+      .filter(
+        (post) =>
+          post.cantidadValoraciones >= MIN_VALORACIONES
+      )
+      .sort((a, b) => {
+        const diferencia =
+          Number(b.promedioRating) - Number(a.promedioRating);
 
-    // Visitantes sin sesión.
+        if (diferencia !== 0) {
+          return diferencia;
+        }
+
+        return (
+          b.cantidadValoraciones - a.cantidadValoraciones
+        );
+      });
+
+    const seleccionadas = destacadas.slice(0, MAX_DESTACADAS);
+
+    const idsSeleccionados = new Set(
+      seleccionadas.map((post) => Number(post.idPost))
+    );
+
+    const restantes = preparadas.filter(
+      (post) => !idsSeleccionados.has(Number(post.idPost))
+    );
+
+    const cantidadRestante =
+      CANTIDAD_PUBLICACIONES - seleccionadas.length;
+
+    const aleatorias = mezclar(restantes).slice(
+      0,
+      cantidadRestante
+    );
+
+    const publicacionesFinales = mezclar([
+      ...seleccionadas,
+      ...aleatorias,
+    ]);
+
+    return res.render("index", {
+      posts: publicacionesFinales,
+      feed: false,
+      siguePersonas: false,
+      descubrir: false,
+    });
+
+  } catch (err) {
+    console.error("Error al cargar Home:", err);
+    return res.status(500).send("Error al cargar las publicaciones");
+  }
+};
+
+// MI FEED: publicaciones de las personas que sigue el usuario.
+export const feed = async (req, res) => {
+  try {
     if (!req.session.user) {
-      posts = await Post.findAll({
-        where: filtroActivas,
-        include: incluirDatos(),
-        order: sequelize.literal("RANDOM()"),
-        limit: 12,
-      });
-
-      return res.render("index", {
-        posts: await prepararPublicaciones(posts),
-        feed: false,
-        siguePersonas: false,
-      });
+      return res.redirect("/login");
     }
 
-    // Obtener las personas que sigue el usuario.
     const usuario = await User.findByPk(
       req.session.user.idUser,
       {
@@ -123,43 +188,71 @@ export const index = async (req, res) => {
           {
             model: User,
             as: "Following",
+            attributes: ["idUser"],
           },
         ],
       }
     );
 
-    const idsSeguidos = usuario
-      ? usuario.Following.map((u) => u.idUser)
-      : [];
+    if (!usuario) {
+      return res.redirect("/login");
+    }
 
-    if (idsSeguidos.length > 0) {
-      // Feed de publicaciones activas de personas seguidas.
-      posts = await Post.findAll({
-        where: {
-          ...filtroActivas,
-          idUser: idsSeguidos,
-        },
-        include: incluirDatos(),
-        order: [["createdAt", "DESC"]],
-      });
-    } else {
-      // Explorar publicaciones activas aleatorias.
-      posts = await Post.findAll({
-        where: filtroActivas,
-        include: incluirDatos(),
-        order: sequelize.literal("RANDOM()"),
-        limit: 12,
+    const idsSeguidos = usuario.Following.map(
+      (persona) => persona.idUser
+    );
+
+    if (idsSeguidos.length === 0) {
+      return res.render("index", {
+        posts: [],
+        feed: true,
+        siguePersonas: false,
+        descubrir: false,
       });
     }
 
-    res.render("index", {
+    const posts = await obtenerPublicacionesActivas({
+      idUser: idsSeguidos,
+    });
+
+    posts.sort(
+      (a, b) => new Date(b.createdAt) - new Date(a.createdAt)
+    );
+
+    return res.render("index", {
       posts: await prepararPublicaciones(posts),
       feed: true,
-      siguePersonas: idsSeguidos.length > 0,
+      siguePersonas: true,
+      descubrir: false,
     });
 
   } catch (err) {
-    console.error("Error al cargar el inicio:", err);
-    res.status(500).send("Error al cargar las publicaciones");
+    console.error("Error al cargar Mi Feed:", err);
+    return res.status(500).send("Error al cargar tu feed");
+  }
+};
+
+// DESCUBRIR: publicaciones aleatorias de toda la comunidad.
+export const descubrir = async (req, res) => {
+  try {
+    const posts = await Post.findAll({
+      where: {
+        active: true,
+      },
+      include: incluirDatos(),
+      order: sequelize.literal("RANDOM()"),
+      limit: CANTIDAD_PUBLICACIONES,
+    });
+
+    return res.render("index", {
+      posts: await prepararPublicaciones(posts),
+      feed: false,
+      siguePersonas: false,
+      descubrir: true,
+    });
+
+  } catch (err) {
+    console.error("Error al cargar Descubrir:", err);
+    return res.status(500).send("Error al descubrir publicaciones");
   }
 };

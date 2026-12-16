@@ -1,27 +1,84 @@
+
 extends ../layout.pug
 
 block metadata
-  title Iniciar Sesión
+  title Iniciar sesión | Fotaza 2
 
 block content
-  div.flex.justify-center.items-center.min-h-screen
-    div.bg-gray-800.rounded-lg.p-6.w-full.max-w-sm
-      
-      h1.text-white.text-center.text-xl.mb-4.font-bold Iniciar sesión
-      
-      if error
-        div.bg-red-900.border.border-red-600.text-red-200.rounded.p-3.mb-4= error
-      
-      form.space-y-3(action="/login" method="POST")
-        div
-          label.text-gray-400.block.mb-1(for="email") Email:
-          input.w-full.rounded.bg-gray-700.text-gray-400.px-3.py-2(type="email" id="email" name="email")
-        
-        div
-          label.text-gray-400.block.mb-1(for="password") Contraseña:
-          input.w-full.rounded.bg-gray-700.text-gray-400.px-3.py-2(type="password" id="password" name="password")
-        
-        button.w-full.mt-3.rounded.bg-indigo-600.text-gray-200.py-2(type="submit") Iniciar sesión
-      
-      p.text-center.text-gray-400.text-sm.mt-4
-        a.text-indigo-400(href="/registro") ¿No tienes cuenta? Regístrate
+  section(class='min-h-[80vh] flex items-center justify-center px-4 py-12 bg-gray-950')
+
+    div(class='w-full max-w-5xl grid grid-cols-1 md:grid-cols-2 bg-gray-900 rounded-2xl overflow-hidden border border-gray-800 shadow-xl')
+
+      //- IMAGEN
+      div(class='hidden md:block relative min-h-[540px]')
+        img(
+          src='https://images.unsplash.com/photo-1470770841072-f978cf4d019e?w=1000'
+          alt='Paisaje fotografiado'
+          class='absolute inset-0 w-full h-full object-cover'
+        )
+        div(class='absolute inset-0 bg-black/35')
+        div(class='absolute bottom-8 left-8 right-8')
+          p(class='text-white text-2xl font-semibold')
+            | Fotaza 2
+          p(class='text-gray-200 text-sm mt-2')
+            | Un lugar para compartir fotografías y descubrir nuevas miradas.
+
+      //- FORMULARIO
+      div(class='flex items-center justify-center p-8 sm:p-12')
+        div(class='w-full max-w-sm')
+
+          a(href='/' class='text-white text-2xl font-bold tracking-tight')
+            | Fotaza
+            span(class='text-indigo-400')  2
+
+          h1(class='text-white text-2xl font-semibold mt-10 mb-2')
+            | Iniciar sesión
+
+          p(class='text-gray-400 text-sm mb-8')
+            | Ingresá con los datos de tu cuenta.
+
+          if error
+            div(class='bg-red-950 border border-red-800 text-red-300 rounded-lg p-3 mb-5 text-sm')
+              = error
+
+          form(action='/login' method='POST' class='space-y-5')
+
+            div
+              label(for='email' class='block text-gray-300 text-sm mb-2')
+                | Email
+
+              input(
+                type='email'
+                id='email'
+                name='email'
+                placeholder='tu@email.com'
+                autocomplete='email'
+                required
+                class='w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-3 text-white placeholder-gray-500 outline-none focus:border-indigo-500'
+              )
+
+            div
+              label(for='password' class='block text-gray-300 text-sm mb-2')
+                | Contraseña
+
+              input(
+                type='password'
+                id='password'
+                name='password'
+                placeholder='Tu contraseña'
+                autocomplete='current-password'
+                required
+                class='w-full bg-gray-800 border border-gray-700 rounded-lg px-4 py-3 text-white placeholder-gray-500 outline-none focus:border-indigo-500'
+              )
+
+            button(
+              type='submit'
+              class='w-full bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg py-3 font-medium transition-colors'
+            )
+              | Iniciar sesión
+
+          p(class='text-center text-gray-400 text-sm mt-8')
+            | ¿No tenés cuenta?
+            a(href='/registro' class='text-indigo-400 hover:text-indigo-300 ml-1')
+              | Registrate
+
