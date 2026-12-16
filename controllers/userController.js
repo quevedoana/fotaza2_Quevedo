@@ -22,6 +22,30 @@ export const perfil = async (req, res) => {
             },
           ],
         },
+        {
+          model: User,
+          as: "Followers",
+          attributes: ["idUser", "userName", "fullName"],
+          through: {
+            attributes: [],
+          },
+          where: {
+            active: true,
+          },
+          required: false,
+        },
+        {
+          model: User,
+          as: "Following",
+          attributes: ["idUser", "userName", "fullName"],
+          through: {
+            attributes: [],
+          },
+          where: {
+            active: true,
+          },
+          required: false,
+        },
       ],
     });
 
@@ -41,17 +65,8 @@ export const perfil = async (req, res) => {
           : null,
     }));
 
-    const seguidores = await Follower.count({
-      where: {
-        followeeId: id,
-      },
-    });
-
-    const seguidos = await Follower.count({
-      where: {
-        followerId: id,
-      },
-    });
+    const seguidores = userData.Followers.length;
+    const seguidos = userData.Following.length;
 
     let yaLoSigo = false;
 
@@ -66,7 +81,7 @@ export const perfil = async (req, res) => {
       yaLoSigo = !!relacion;
     }
 
-    res.render("users/profile", {
+    return res.render("users/profile", {
       userProfile: userData,
       seguidores,
       seguidos,
@@ -74,7 +89,7 @@ export const perfil = async (req, res) => {
     });
   } catch (err) {
     console.error("Error al cargar el perfil:", err);
-    res.status(500).send("Error al cargar el perfil.");
+    return res.status(500).send("Error al cargar el perfil.");
   }
 };
 

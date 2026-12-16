@@ -1,95 +1,191 @@
+
 extends ../layout
 
 block content
-  a.fixed.bottom-6.right-6.bg-indigo-600.text-white.w-14.h-14.rounded-full.flex.items-center.justify-center.text-3xl.shadow-lg(
-    href="/publicaciones/crear"
-    class="hover:bg-indigo-700 transition-colors"
-  ) +
-  div.container.mx-auto.px-4.py-8
+  div(class='container mx-auto px-4 py-8')
 
-    div.bg-gray-800.rounded-xl.p-8.mb-8
+    //- BOTON PARA CREAR PUBLICACION
+    if currentUser && currentUser.idUser === userProfile.idUser
+      a(
+        href='/publicaciones/crear'
+        class='fixed bottom-6 right-6 z-30 bg-indigo-600 hover:bg-indigo-700 text-white w-14 h-14 rounded-full flex items-center justify-center text-3xl shadow-lg transition-colors'
+      ) +
 
-      div.flex.items-center.gap-6
+    //- PERFIL
+    div(class='bg-gray-800 rounded-xl p-6 md:p-8 mb-8 border border-gray-700')
 
-        div.w-24.h-24.rounded-full.bg-indigo-600
+      div(class='flex flex-col sm:flex-row sm:items-center gap-5')
 
-        div.flex-1
+        div(class='w-20 h-20 rounded-full bg-indigo-600 flex items-center justify-center text-white text-3xl font-semibold shrink-0')
+          = userProfile.userName.charAt(0).toUpperCase()
 
-          h1.text-4xl.font-bold.text-white.mb-1
+        div(class='flex-1 min-w-0')
+
+          h1(class='text-2xl md:text-3xl font-bold text-white mb-1')
             = userProfile.userName
 
-          p.text-gray-400.text-lg
+          p(class='text-gray-400')
             = userProfile.fullName
+
           if currentUser && currentUser.idUser !== userProfile.idUser
-
             if yaLoSigo
-
-                form.mt-4(action=`/perfil/${userProfile.idUser}/dejar-seguir` method='POST')
-
-                    button.bg-red-600.text-white.rounded-lg.px-4.py-2(class="hover:bg-red-700") Dejar de seguir
-
+              form(action=`/perfil/${userProfile.idUser}/dejar-seguir` method='POST' class='mt-4')
+                button(type='submit' class='bg-gray-700 hover:bg-gray-600 text-white rounded-lg px-5 py-2 transition-colors')
+                  | Dejar de seguir
             else
+              form(action=`/perfil/${userProfile.idUser}/seguir` method='POST' class='mt-4')
+                button(type='submit' class='bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg px-5 py-2 transition-colors')
+                  | Seguir
 
-                form.mt-4(action=`/perfil/${userProfile.idUser}/seguir` method='POST')
+      //- ESTADISTICAS
+      div(class='flex flex-wrap gap-3 sm:gap-8 mt-7 pt-6 border-t border-gray-700')
 
-                    button.bg-indigo-600.text-white.rounded-lg.px-4.py-2(class="hover:bg-indigo-700") Seguir  
+        div(class='text-center min-w-20')
+          p(class='text-indigo-400 text-2xl font-bold')
+            = userProfile.Posts.length
+          p(class='text-gray-400 text-sm')
+            | Publicaciones
 
-          div.flex.gap-10.mt-6
+        button(type='button' data-modal='modalSeguidores' class='text-center min-w-20 hover:bg-gray-700 rounded-lg px-3 py-1 transition-colors')
+          p(class='text-indigo-400 text-2xl font-bold')
+            = seguidores
+          p(class='text-gray-400 text-sm')
+            | Seguidores
 
-            div.text-center
+        button(type='button' data-modal='modalSeguidos' class='text-center min-w-20 hover:bg-gray-700 rounded-lg px-3 py-1 transition-colors')
+          p(class='text-indigo-400 text-2xl font-bold')
+            = seguidos
+          p(class='text-gray-400 text-sm')
+            | Seguidos
 
-              p.text-indigo-400.text-2xl.font-bold
-                = userProfile.Posts.length
-
-              p.text-gray-400.text-sm Publicaciones
-
-            div.text-center
-
-              p.text-indigo-400.text-2xl.font-bold
-                = seguidores
-
-              p.text-gray-400.text-sm Seguidores
-
-            div.text-center
-
-              p.text-indigo-400.text-2xl.font-bold
-                = seguidos
-
-              p.text-gray-400.text-sm Seguidos
-
-    h2.text-white.text-2xl.font-bold.mb-4
-      Publicaciones
+    //- PUBLICACIONES
+    div(class='flex items-center justify-between mb-5')
+      h2(class='text-white text-2xl font-bold')
+        | Publicaciones
 
     if userProfile.Posts.length > 0
-
-      div.grid.gap-4(
-        class="grid-cols-1 md:grid-cols-2 lg:grid-cols-3"
-      )
+      div(class='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5')
 
         each post in userProfile.Posts
-
-          a.bg-gray-800.rounded-lg.overflow-hidden.no-underline.transition(
+          a(
             href=`/publicaciones/${post.idPost}`
-            class="hover:scale-[1.02] hover:shadow-lg"
+            class='bg-gray-800 rounded-xl overflow-hidden border border-gray-700 hover:border-indigo-500 transition-colors'
           )
 
             if post.portada
-
-              img.w-full.h-56.object-cover(
+              img(
                 src=post.portada
+                alt=post.title
+                class='w-full h-56 object-cover'
               )
+            else
+              div(class='w-full h-56 bg-gray-700 flex items-center justify-center text-gray-500')
+                | Sin imagen
 
-            div.p-4
-
-              h3.text-white.font-semibold.text-lg
+            div(class='p-4')
+              h3(class='text-white font-semibold text-lg')
                 = post.title
 
-              p.text-gray-500.text-sm.mt-1
+              p(class='text-gray-500 text-sm mt-2')
                 = new Date(post.createdAt).toLocaleDateString()
 
     else
+      div(class='bg-gray-800 rounded-xl border border-gray-700 p-10 text-center')
+        p(class='text-gray-300 text-lg')
+          | Este usuario todavía no tiene publicaciones.
 
-      div.bg-gray-800.rounded-lg.p-8.text-center
+    //- MODAL SEGUIDORES
+    div(id='modalSeguidores' class='hidden fixed inset-0 z-50 bg-black/70 items-center justify-center p-4')
+      div(class='bg-gray-800 border border-gray-700 rounded-xl w-full max-w-md max-h-[80vh] flex flex-col')
 
-        p.text-gray-400
-          Este usuario todavía no tiene publicaciones.
+        div(class='flex items-center justify-between p-5 border-b border-gray-700')
+          h2(class='text-white text-lg font-semibold')
+            | Seguidores
+
+          button(type='button' data-close='modalSeguidores' class='text-gray-400 hover:text-white text-2xl')
+            | ×
+
+        div(class='overflow-y-auto p-4 space-y-2')
+          if userProfile.Followers && userProfile.Followers.length > 0
+            each follower in userProfile.Followers
+              a(href=`/perfil/${follower.idUser}` class='flex items-center gap-3 p-3 rounded-lg hover:bg-gray-700 transition-colors')
+                div(class='w-10 h-10 rounded-full bg-indigo-600 flex items-center justify-center text-white font-semibold')
+                  = follower.userName.charAt(0).toUpperCase()
+
+                div
+                  p(class='text-white font-medium')
+                    = follower.userName
+                  if follower.fullName
+                    p(class='text-gray-400 text-sm')
+                      = follower.fullName
+          else
+            p(class='text-gray-400 text-sm text-center py-6')
+              | Todavía no tiene seguidores.
+
+    //- MODAL SEGUIDOS
+    div(id='modalSeguidos' class='hidden fixed inset-0 z-50 bg-black/70 items-center justify-center p-4')
+      div(class='bg-gray-800 border border-gray-700 rounded-xl w-full max-w-md max-h-[80vh] flex flex-col')
+
+        div(class='flex items-center justify-between p-5 border-b border-gray-700')
+          h2(class='text-white text-lg font-semibold')
+            | Seguidos
+
+          button(type='button' data-close='modalSeguidos' class='text-gray-400 hover:text-white text-2xl')
+            | ×
+
+        div(class='overflow-y-auto p-4 space-y-2')
+          if userProfile.Following && userProfile.Following.length > 0
+            each followed in userProfile.Following
+              a(href=`/perfil/${followed.idUser}` class='flex items-center gap-3 p-3 rounded-lg hover:bg-gray-700 transition-colors')
+                div(class='w-10 h-10 rounded-full bg-indigo-600 flex items-center justify-center text-white font-semibold')
+                  = followed.userName.charAt(0).toUpperCase()
+
+                div
+                  p(class='text-white font-medium')
+                    = followed.userName
+                  if followed.fullName
+                    p(class='text-gray-400 text-sm')
+                      = followed.fullName
+          else
+            p(class='text-gray-400 text-sm text-center py-6')
+              | Todavía no sigue a nadie.
+
+block scripts
+  script.
+    document.querySelectorAll('[data-modal]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const modal = document.getElementById(button.dataset.modal);
+        if (modal) {
+          modal.classList.remove('hidden');
+          modal.classList.add('flex');
+        }
+      });
+    });
+
+    document.querySelectorAll('[data-close]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const modal = document.getElementById(button.dataset.close);
+        if (modal) {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+        }
+      });
+    });
+
+    document.querySelectorAll('[id^="modalSeguidores"], [id^="modalSeguidos"]').forEach((modal) => {
+      modal.addEventListener('click', (event) => {
+        if (event.target === modal) {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+        }
+      });
+    });
+
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        document.querySelectorAll('[id^="modalSeguidores"], [id^="modalSeguidos"]').forEach((modal) => {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+        });
+      }
+    });
