@@ -1,25 +1,22 @@
 extends ../layout
 
 block content
-  div.container.mx-auto.px-4.py-8
-    a.text-indigo-400.mb-4.inline-block(
-      href='/publicaciones'
-      class='hover:text-indigo-300'
-    )
+  div(class='max-w-6xl mx-auto px-4 py-8')
+    a(class='inline-flex items-center gap-2 text-indigo-400 hover:text-indigo-200 mb-6 text-sm transition-colors' href='/publicaciones')
       | &larr; Volver a todas las publicaciones
 
     if post
-      div.bg-gray-800.rounded-lg.overflow-hidden
+      div(class='bg-gray-900 border border-gray-800 rounded-2xl overflow-hidden shadow-xl')
 
         //- GALERÍA DE FOTOS
         if post.Photos && post.Photos.length > 0
-          div.p-4
-            div.relative.flex.items-center.justify-center
+          div(class='bg-black p-4 sm:p-8')
+            div(class='relative flex items-center justify-center min-h-[280px] sm:min-h-[450px]')
               button#prev.absolute.left-2.bg-gray-700.text-white.rounded-full.w-10.h-10.flex.items-center.justify-center(
                 class='hover:bg-gray-600'
               ) &#8592;
 
-              img#fotoActual.max-w-lg.mx-auto.block.rounded-lg.h-80.object-cover(
+              img#fotoActual.max-w-full.mx-auto.block.rounded-lg.max-h-screen.object-contain(
                 src=post.Photos[0].imageSrc
                 alt=post.title
               )
@@ -32,11 +29,11 @@ block content
               span#indice 1
               |  / #{post.Photos.length}
 
-        div.p-6
+        div(class='p-5 sm:p-8 lg:p-10')
 
           //- AUTOR Y SEGUIMIENTO
           if post.Author
-            div.flex.flex-wrap.items-center.justify-between.gap-3.mb-5
+            div(class='flex flex-wrap items-center justify-between gap-4 pb-5 mb-6 border-b border-gray-800')
               div
                 p.text-gray-400.text-xs.mb-1 Publicado por
                 a.text-indigo-400.font-semibold(
@@ -67,36 +64,29 @@ block content
                     )
                       | Seguir
 
-          //- ME INTERESA
-          if post.Photos && post.Photos.length > 0 && post.active
-            if currentUser
-              if Number(currentUser.idUser) !== Number(post.idUser)
-                if yaManifestoInteres
-                  div.mt-4.inline-flex.items-center.gap-2.bg-green-900.text-green-200.rounded-lg.px-5.py-2.font-medium
-                    | ✓ Ya manifestaste interés
-                else
-                  form.mt-4(
-                    action='/publicaciones/' + post.idPost + '/fotos/' + post.Photos[0].idPhoto + '/interes'
-                    method='POST'
-                  )
-                    button.bg-pink-600.text-white.rounded-lg.px-5.py-2.font-medium(
-                      type='submit'
-                      class='hover:bg-pink-700 transition-colors'
-                    )
-                      | ♥ Me interesa
-            else
-              p.mt-4.text-gray-400.text-sm
-                | ¿Te interesa esta publicación?
-                a.text-indigo-400.ml-1(
-                  href='/login'
-                  class='hover:text-indigo-300'
-                )
-                  | Iniciá sesión.
+          //- TITULO Y BOTON ME INTERESA EN LA MISMA LINEA
+          div(class='flex flex-wrap items-center justify-between gap-4 mb-4')
+            h1(class='text-white text-3xl sm:text-4xl font-bold tracking-tight')= post.title
 
-          h1.text-white.text-2xl.font-bold.mb-4= post.title
+            if post.Photos && post.Photos.length > 0 && post.active
+              if currentUser
+                if Number(currentUser.idUser) !== Number(post.idUser)
+                  if yaManifestoInteres
+                    div(class='inline-flex items-center gap-2 bg-green-900 text-green-200 rounded-lg px-5 py-2 font-medium')
+                      | ✓ Ya manifestaste interés
+                  else
+                    form(
+                      action='/publicaciones/' + post.idPost + '/fotos/' + post.Photos[0].idPhoto + '/interes'
+                      method='POST'
+                    )
+                      button(class='bg-pink-600 text-white rounded-lg px-5 py-2 font-medium hover:bg-pink-700 transition-colors' type='submit')
+                        | ♥ Me interesa
+              else
+                a(class='inline-flex items-center bg-pink-600 text-white rounded-lg px-5 py-2 font-medium hover:bg-pink-700 transition-colors' href='/login')
+                  | ♥ Me interesa
 
           if post.description
-            p.text-gray-400.mb-4= post.description
+            p(class='text-gray-300 leading-relaxed text-base sm:text-lg mb-6 whitespace-pre-line')= post.description
 
           //- ETIQUETAS
           if post.Tags && post.Tags.length > 0
@@ -110,7 +100,7 @@ block content
 
           //- GUARDAR EN UNA COLECCIÓN
           if currentUser && post.active
-            div.mt-6.p-4.bg-gray-700.rounded-xl
+            div(class='mt-8 p-5 sm:p-6 bg-gray-800/60 border border-gray-700 rounded-2xl')
               h3.text-white.text-lg.font-semibold.mb-2
                 | Guardar en una colección
 
@@ -156,7 +146,7 @@ block content
                   | Crear mi primera colección
 
           else if !currentUser
-            div.mt-6.p-4.bg-gray-700.rounded-lg
+            div(class='mt-8 p-5 sm:p-6 bg-gray-800/60 border border-gray-700 rounded-2xl')
               p.text-gray-300.text-sm
                 | ¿Querés guardar esta publicación?
                 a.text-indigo-400.ml-1(
@@ -173,7 +163,7 @@ block content
             - const miValoracion = currentUser ? ratings.find(rating => Number(rating.idUser) === Number(currentUser.idUser)) : null
             - const puntuacionActual = miValoracion ? Number(miValoracion.score) : 0
 
-            div.mt-6.p-4.bg-gray-700.rounded-lg
+            div(class='mt-8 p-5 sm:p-6 bg-gray-800/60 border border-gray-700 rounded-2xl')
               h3.text-white.text-lg.font-semibold.mb-2 Valoración
 
               if cantidadVotos > 0
@@ -229,8 +219,8 @@ block content
 
           //- COMENTARIOS
           if post.Photos && post.Photos.length > 0
-            div.mt-6
-              h3.text-white.text-lg.font-semibold.mb-3
+            div(class='mt-8 pt-8 border-t border-gray-800')
+              h3(class='text-white text-xl font-semibold mb-5')
                 | Comentarios
 
               if post.Photos[0].commentsActive
@@ -290,7 +280,7 @@ block content
                     - const yaDenuncieComentario = currentUser && denunciasComentario.some(denuncia => Number(denuncia.idUser) === Number(currentUser.idUser))
                     - const modalId = 'modal-denuncias-' + comment.idComment
 
-                    div.bg-gray-700.rounded.px-3.py-3
+                    div(class='bg-gray-800/70 border border-gray-700/70 rounded-xl px-4 py-4')
                       div.flex.items-center.justify-between.mb-2
                         if comment.Author
                           a.text-indigo-400.font-semibold.text-sm(
@@ -454,12 +444,12 @@ block content
                   p.text-gray-500.text-sm
                     | Todavía no hay comentarios.
 
-          p.text-gray-500.text-sm.mt-4
+          p(class='text-gray-500 text-xs mt-6 pt-5 border-t border-gray-800')
             | Publicado el: #{new Date(post.createdAt).toLocaleDateString()}
 
           //- DENUNCIAR PUBLICACIÓN
           if currentUser && Number(currentUser.idUser) !== Number(post.idUser)
-            div.mt-6.bg-gray-700.rounded-lg.p-4
+            div(class='mt-8 bg-gray-800/60 border border-gray-700 rounded-2xl p-5')
               if yaDenuncio
                 p.text-green-400.text-sm.font-medium
                   | ✓ Ya denunciaste esta publicación.
@@ -559,7 +549,7 @@ block content
                       | Eliminar
 
     else
-      div.bg-red-900.text-red-200.p-4.rounded
+      div(class='bg-red-950 border border-red-800 text-red-200 p-5 rounded-xl')
         p
           | Publicación no encontrada
 

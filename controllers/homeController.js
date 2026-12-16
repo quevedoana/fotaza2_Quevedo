@@ -1,4 +1,6 @@
 
+import sharp from "sharp";
+
 import {
   User,
   Post,
@@ -8,10 +10,7 @@ import {
   Tag,
 } from "../models/index.js";
 
-import sequelize from "../db/config.js";
-
 const CANTIDAD_PUBLICACIONES = 12;
-const MAX_DESTACADAS = 8;
 const MIN_VALORACIONES = 3;
 
 // Mezcla publicaciones aleatoriamente.
@@ -26,7 +25,66 @@ const mezclar = (array) => {
   return resultado;
 };
 
-// Relaciones compartidas por las tres secciones.
+// Genera la imagen y agrega marca de agua si tiene copyright.
+const generarImagenSrc = async (photo, userName) => {
+  if (!photo.photo) {
+    return null;
+  }
+
+  const imagenOriginal = Buffer.from(photo.photo);
+
+  if (!photo.copyright) {
+    return `data:image/jpeg;base64,${imagenOriginal.toString("base64")}`;
+  }
+
+  const nombreSeguro = String(userName || "usuario").replace(
+    /[&<>"']/g,
+    (caracter) =>
+      ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&apos;",
+      })[caracter]
+  );
+
+  const metadata = await sharp(imagenOriginal).metadata();
+
+  const ancho = metadata.width || 800;
+  const alto = metadata.height || 600;
+
+  const tamanioFuente = Math.max(18, Math.round(ancho * 0.035));
+  const margen = Math.round(tamanioFuente * 0.8);
+
+  const texto = `@${nombreSeguro}`;
+
+  const marcaSvg = Buffer.from(`
+    <svg width="${ancho}" height="${alto}" xmlns="http://www.w3.org/2000/svg">
+      <text
+        x="${ancho - margen}"
+        y="${alto - margen}"
+        text-anchor="end"
+        font-family="Arial, sans-serif"
+        font-size="${tamanioFuente}"
+        font-weight="bold"
+        fill="white"
+        stroke="rgba(0,0,0,0.75)"
+        stroke-width="${Math.max(2, Math.round(tamanioFuente * 0.12))}"
+        paint-order="stroke"
+      >${texto}</text>
+    </svg>
+  `);
+
+  const imagenConMarca = await sharp(imagenOriginal)
+    .composite([{ input: marcaSvg, gravity: "centre" }])
+    .jpeg({ quality: 90 })
+    .toBuffer();
+
+  return `data:image/jpeg;base64,${imagenConMarca.toString("base64")}`;
+};
+
+// Relaciones compartidas por las secciones.
 const incluirDatos = () => [
   {
     model: Photo,
@@ -48,7 +106,7 @@ const incluirDatos = () => [
   },
 ];
 
-// Prepara los datos que necesita la vista.
+// Prepara los datos que necesitan las vistas.
 const prepararPublicaciones = async (posts) => {
   const denunciasPendientes = await Report.findAll({
     where: {
@@ -61,49 +119,61 @@ const prepararPublicaciones = async (posts) => {
     denunciasPendientes.map((report) => Number(report.idPost))
   );
 
-  return posts.map((post) => {
-    const data = post.toJSON();
+  return Promise.all(
+    posts.map(async (post) => {
+      const data = post.toJSON();
 
-    let sumaRatings = 0;
-    let cantidadRatings = 0;
+      let sumaRatings = 0;
+      let cantidadRatings = 0;
 
-    data.Photos = data.Photos || [];
-    data.Tags = data.Tags || [];
+      data.Photos = data.Photos || [];
+      data.Tags = data.Tags || [];
 
-    data.Photos.forEach((foto) => {
-      (foto.Ratings || []).forEach((rating) => {
-        const puntaje = Number(rating.score);
+      data.Photos.forEach((foto) => {
+        (foto.Ratings || []).forEach((rating) => {
+          const puntaje = Number(rating.score);
 
-        if (Number.isFinite(puntaje)) {
-          sumaRatings += puntaje;
-          cantidadRatings++;
-        }
+          if (Number.isFinite(puntaje)) {
+            sumaRatings += puntaje;
+            cantidadRatings++;
+          }
+        });
       });
-    });
 
-    data.promedioRating =
-      cantidadRatings > 0
-        ? (sumaRatings / cantidadRatings).toFixed(1)
-        : null;
+      data.promedioRating =
+        cantidadRatings > 0
+          ? (sumaRatings / cantidadRatings).toFixed(1)
+          : null;
 
-    data.cantidadValoraciones = cantidadRatings;
+      data.cantidadValoraciones = cantidadRatings;
 
-    data.enRevision = publicacionesEnRevision.has(
-      Number(data.idPost)
-    );
+      data.enRevision = publicacionesEnRevision.has(
+        Number(data.idPost)
+      );
 
-    data.portada =
-      data.Photos.length > 0 && data.Photos[0].photo
-        ? `data:image/jpeg;base64,${Buffer.from(
-            data.Photos[0].photo
-          ).toString("base64")}`
-        : null;
+      // Generamos imageSrc para cada fotografía.
+      data.Photos = await Promise.all(
+        data.Photos.map(async (foto) => ({
+          ...foto,
+          imageSrc: await generarImagenSrc(
+            foto,
+            data.Author?.userName
+          ),
+        }))
+      );
 
-    return data;
-  });
+      // Conservamos portada para la vista de Inicio.
+      data.portada =
+        data.Photos.length > 0
+          ? data.Photos[0].imageSrc
+          : null;
+
+      return data;
+    })
+  );
 };
 
-// Obtiene todas las publicaciones activas.
+// Obtiene publicaciones activas.
 const obtenerPublicacionesActivas = async (where = {}) => {
   return Post.findAll({
     where: {
@@ -114,7 +184,7 @@ const obtenerPublicacionesActivas = async (where = {}) => {
   });
 };
 
-// HOME: publicaciones generales, priorizando las mejor valoradas.
+// HOME: publicaciones mejor valoradas primero.
 export const index = async (req, res) => {
   try {
     const posts = await obtenerPublicacionesActivas();
@@ -138,28 +208,28 @@ export const index = async (req, res) => {
         );
       });
 
-    const seleccionadas = destacadas.slice(0, MAX_DESTACADAS);
-
-    const idsSeleccionados = new Set(
-      seleccionadas.map((post) => Number(post.idPost))
+    const idsDestacadas = new Set(
+      destacadas.map((post) => Number(post.idPost))
     );
 
     const restantes = preparadas.filter(
-      (post) => !idsSeleccionados.has(Number(post.idPost))
+      (post) => !idsDestacadas.has(Number(post.idPost))
     );
 
-    const cantidadRestante =
-      CANTIDAD_PUBLICACIONES - seleccionadas.length;
+    const cantidadRestante = Math.max(
+      0,
+      CANTIDAD_PUBLICACIONES - destacadas.length
+    );
 
     const aleatorias = mezclar(restantes).slice(
       0,
       cantidadRestante
     );
 
-    const publicacionesFinales = mezclar([
-      ...seleccionadas,
+    const publicacionesFinales = [
+      ...destacadas,
       ...aleatorias,
-    ]);
+    ].slice(0, CANTIDAD_PUBLICACIONES);
 
     return res.render("index", {
       posts: publicacionesFinales,
@@ -174,7 +244,8 @@ export const index = async (req, res) => {
   }
 };
 
-// MI FEED: publicaciones de las personas que sigue el usuario.
+
+ // MI FEED: publicaciones propias y de las personas que sigue el usuario.
 export const feed = async (req, res) => {
   try {
     if (!req.session.user) {
@@ -198,32 +269,27 @@ export const feed = async (req, res) => {
       return res.redirect("/login");
     }
 
-    const idsSeguidos = usuario.Following.map(
-      (persona) => persona.idUser
-    );
+    const idsAutores = [
+      ...usuario.Following.map((persona) => persona.idUser),
+      req.session.user.idUser,
+    ];
 
-    if (idsSeguidos.length === 0) {
-      return res.render("index", {
-        posts: [],
-        feed: true,
-        siguePersonas: false,
-        descubrir: false,
-      });
-    }
+    const idsUnicos = [...new Set(idsAutores)];
 
     const posts = await obtenerPublicacionesActivas({
-      idUser: idsSeguidos,
+      idUser: idsUnicos,
     });
 
     posts.sort(
       (a, b) => new Date(b.createdAt) - new Date(a.createdAt)
     );
 
-    return res.render("index", {
-      posts: await prepararPublicaciones(posts),
-      feed: true,
-      siguePersonas: true,
-      descubrir: false,
+    const publicacionesPreparadas =
+      await prepararPublicaciones(posts);
+
+    return res.render("posts/index", {
+      title: "Mi Feed",
+      posts: publicacionesPreparadas,
     });
 
   } catch (err) {
@@ -232,23 +298,22 @@ export const feed = async (req, res) => {
   }
 };
 
-// DESCUBRIR: publicaciones aleatorias de toda la comunidad.
+
+// DESCUBRIR: todas las publicaciones activas, más recientes primero.
 export const descubrir = async (req, res) => {
   try {
-    const posts = await Post.findAll({
-      where: {
-        active: true,
-      },
-      include: incluirDatos(),
-      order: sequelize.literal("RANDOM()"),
-      limit: CANTIDAD_PUBLICACIONES,
-    });
+    const posts = await obtenerPublicacionesActivas();
 
-    return res.render("index", {
-      posts: await prepararPublicaciones(posts),
-      feed: false,
-      siguePersonas: false,
-      descubrir: true,
+    posts.sort(
+      (a, b) => new Date(b.createdAt) - new Date(a.createdAt)
+    );
+
+    const publicacionesPreparadas =
+      await prepararPublicaciones(posts);
+
+    return res.render("posts/index", {
+      title: "Descubrir",
+      posts: publicacionesPreparadas,
     });
 
   } catch (err) {

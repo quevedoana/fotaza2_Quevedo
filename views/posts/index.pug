@@ -2,7 +2,7 @@
 extends ../layout
 
 block metadata
-  title Explorar | Fotaza2
+  title #{title || "Explorar"} | Fotaza2
 
 block content
   div.container.mx-auto.px-4.py-8
@@ -14,10 +14,13 @@ block content
           | Comunidad Fotaza2
 
         h1.text-white.text-3xl.font-bold
-          | Explorar publicaciones
+          = title || "Explorar publicaciones"
 
         p.text-gray-400.mt-2
-          | Descubrí fotografías y compartí tus momentos favoritos.
+          if title === "Mi Feed"
+            | Las publicaciones tuyas y de las personas que seguís.
+          else
+            | Descubrí fotografías y compartí tus momentos favoritos.
 
       if currentUser
         a(
@@ -184,10 +187,16 @@ block content
             | ◇
 
         h2.text-white.text-2xl.font-bold.mb-3
-          | Todavía no hay publicaciones
+          if title === "Mi Feed"
+            | Todavía no hay publicaciones en tu feed
+          else
+            | Todavía no hay publicaciones
 
         p.text-gray-400.mb-8
-          | Este espacio está esperando nuevas fotografías.
+          if title === "Mi Feed"
+            | Seguí a otros usuarios para descubrir sus fotografías. También podés compartir tus propias publicaciones.
+          else
+            | Este espacio está esperando nuevas fotografías.
 
         if currentUser
           a.inline-flex.items-center.justify-center.bg-indigo-600.text-white.rounded-xl.px-6.py-3.font-semibold(
