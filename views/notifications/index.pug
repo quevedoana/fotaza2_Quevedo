@@ -22,7 +22,8 @@ block content
         button.text-indigo-400.text-sm(
           type="submit"
           class="hover:text-indigo-300"
-        ) Marcar todas como leídas
+        )
+          | Marcar todas como leídas
 
     if notifications.length > 0
       div.space-y-3
@@ -45,24 +46,55 @@ block content
                 p.text-gray-300.text-sm
                   | #{notification.message}
 
-                p.text-gray-500.text-xs.mt-1
+                //- INFORMACIÓN DEL USUARIO QUE GENERÓ LA NOTIFICACIÓN
+                if notification.Actor
+                  div.flex.flex-wrap.items-center.gap-3.mt-4
+                    if notification.Actor.profilePhoto
+                      img.w-10.h-10.rounded-full.object-cover(
+                        src='data:image/jpeg;base64,' + notification.Actor.profilePhoto.toString('base64')
+                        alt='Foto de perfil'
+                      )
+                    else
+                      div.w-10.h-10.rounded-full.bg-indigo-900.flex.items-center.justify-center.text-indigo-200.font-bold
+                        | #{(notification.Actor.userName || "U").charAt(0).toUpperCase()}
+
+                    div
+                      p.text-gray-400.text-xs
+                        | Usuario relacionado
+
+                      a.text-indigo-300.font-semibold.text-sm(
+                        href='/perfil/' + notification.Actor.idUser
+                        class='hover:text-indigo-200'
+                      )
+                        | @#{notification.Actor.userName}
+
+                p.text-gray-500.text-xs.mt-3
                   | #{new Date(notification.createdAt).toLocaleString("es-AR")}
 
-                //- ACCION PARA NOTIFICACIONES DE INTERES
+                //- ACCIONES PARA NOTIFICACIONES DE INTERES
                 if notification.type === "interest" && notification.Actor
-                  a.inline-flex.items-center.gap-2.mt-3.bg-indigo-600.text-white.text-sm.font-semibold.rounded-lg.px-4.py-2(
-                    href='/mensajes/' + notification.Actor.idUser
-                    class='hover:bg-indigo-700 transition-colors'
-                  )
-                    | 💬 Enviar mensaje
+                  div.flex.flex-wrap.items-center.gap-3.mt-3
+                    a.inline-flex.items-center.gap-2.bg-indigo-600.text-white.text-sm.font-semibold.rounded-lg.px-4.py-2(
+                      href='/perfil/' + notification.Actor.idUser
+                      class='hover:bg-indigo-700 transition-colors'
+                    )
+                      | Ver perfil
+
+                    a.inline-flex.items-center.gap-2.bg-gray-700.text-white.text-sm.font-semibold.rounded-lg.px-4.py-2(
+                      href='/mensajes/' + notification.Actor.idUser
+                      class='hover:bg-gray-600 transition-colors'
+                    )
+                      | 💬 Enviar mensaje
 
                 //- ENLACE AL CONTENIDO RELACIONADO
                 if notification.link
-                  a.inline-block.mt-3.ml-3.text-indigo-400.text-sm(
+                  a.inline-block.mt-3.text-indigo-400.text-sm(
                     href=notification.link
                     class="hover:text-indigo-300"
-                  ) Ver publicación →
+                  )
+                    | Ver publicación →
 
+              //- MARCAR COMO LEÍDA
               if !notification.read
                 form(
                   action=`/notificaciones/${notification.idNotification}/leer`
@@ -73,18 +105,22 @@ block content
                     name="page"
                     value=paginaActual
                   )
+
                   button.text-indigo-300.text-xs(
                     type="submit"
                     class="hover:text-white"
-                  ) Marcar leída
+                  )
+                    | Marcar leída
 
+      //- PAGINACIÓN
       if totalPaginas > 1
         div.flex.flex-wrap.justify-center.items-center.gap-2.mt-8
           if paginaActual > 1
             a.px-4.py-2.rounded-lg.bg-gray-700.text-white(
               href=`/notificaciones?page=${paginaActual - 1}`
               class="hover:bg-gray-600"
-            ) ← Anterior
+            )
+              | ← Anterior
           else
             span.px-4.py-2.rounded-lg.bg-gray-800.text-gray-500
               | ← Anterior
@@ -96,7 +132,8 @@ block content
             a.px-4.py-2.rounded-lg.bg-gray-700.text-white(
               href=`/notificaciones?page=${paginaActual + 1}`
               class="hover:bg-gray-600"
-            ) Siguiente →
+            )
+              | Siguiente →
           else
             span.px-4.py-2.rounded-lg.bg-gray-800.text-gray-500
               | Siguiente →
@@ -104,7 +141,9 @@ block content
     else
       div.bg-gray-800.border.border-gray-700.rounded-xl.p-10.text-center
         div.text-4xl.mb-4 🔔
+
         h2.text-white.text-xl.font-semibold.mb-2
           | No tenés notificaciones
+
         p.text-gray-400.text-sm
           | Cuando haya novedades sobre tu cuenta, aparecerán acá.

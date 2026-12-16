@@ -22,7 +22,7 @@ const MOTIVOS_PERMITIDOS = [
 const obtenerTexto = (valor) =>
   typeof valor === "string" ? valor.trim() : "";
 
-// Devuelve las fotografías que alcanzaron cuatro denunciantes distintos.
+// Obtiene las fotografías que tienen cuatro denunciantes distintos.
 const obtenerFotosConDenunciasSuficientes = (post) => {
   const fotos = post.Photos || [];
 
@@ -179,7 +179,7 @@ export const crear = async (req, res) => {
       return res.redirect(`/publicaciones/${idPost}`);
     }
 
-    // Contar denunciantes anteriores de ESTA fotografía.
+    // Contar denunciantes anteriores de esta fotografía.
     const denunciasAnteriores = await Report.findAll({
       where: {
         idPhoto: Number(idPhoto),
@@ -220,7 +220,7 @@ export const crear = async (req, res) => {
       );
     }
 
-    // Avisar a moderación cuando esta fotografía alcanza cuatro denunciantes.
+    // Avisar a moderación cuando la fotografía alcanza cuatro denunciantes.
     const alcanzaElMinimo =
       cantidadAnterior < MIN_DENUNCIAS &&
       cantidadAnterior + 1 >= MIN_DENUNCIAS;

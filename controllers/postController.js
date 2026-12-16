@@ -1,5 +1,5 @@
-
 import sharp from "sharp";
+import { createHash } from "node:crypto";
 
 import {
   Post,
@@ -54,17 +54,61 @@ const convertirImagen = (base64) => {
   return buffer;
 };
 
+// Caché en memoria para evitar procesar repetidamente las mismas fotografías.
+const CACHE_IMAGEN_MAX_BYTES = 50 * 1024 * 1024;
+const CACHE_IMAGEN_MAX_ENTRADAS = 100;
+const cacheImagenes = new Map();
+let cacheImagenesBytes = 0;
+
+const obtenerImagenCacheada = async (clave, generar) => {
+  if (cacheImagenes.has(clave)) {
+    const entrada = cacheImagenes.get(clave);
+    // Actualizar el orden de uso para mantener una caché LRU.
+    cacheImagenes.delete(clave);
+    cacheImagenes.set(clave, entrada);
+    return entrada.promesa;
+  }
+
+  const entrada = { promesa: null, bytes: 0 };
+  entrada.promesa = generar()
+    .then((resultado) => {
+      entrada.bytes = Buffer.byteLength(resultado, "utf8");
+      cacheImagenesBytes += entrada.bytes;
+
+      while (
+        cacheImagenes.size > CACHE_IMAGEN_MAX_ENTRADAS ||
+        cacheImagenesBytes > CACHE_IMAGEN_MAX_BYTES
+      ) {
+        const primeraClave = cacheImagenes.keys().next().value;
+        if (primeraClave === undefined) break;
+
+        const primeraEntrada = cacheImagenes.get(primeraClave);
+        cacheImagenesBytes -= primeraEntrada.bytes || 0;
+        cacheImagenes.delete(primeraClave);
+      }
+
+      return resultado;
+    })
+    .catch((error) => {
+      if (cacheImagenes.get(clave) === entrada) {
+        cacheImagenes.delete(clave);
+      }
+      throw error;
+    });
+
+  cacheImagenes.set(clave, entrada);
+  return entrada.promesa;
+};
+
 // Preparar la imagen y agregar marca de agua si tiene copyright.
+// La clave incluye el contenido original y el texto de la firma para invalidar
+// automáticamente la caché si cambia la fotografía o su marca de agua.
 const generarImagenSrc = async (photo, userName) => {
   if (!photo.photo) {
     return null;
   }
 
   const imagenOriginal = Buffer.from(photo.photo);
-
-  if (!photo.copyright) {
-    return `data:image/jpeg;base64,${imagenOriginal.toString("base64")}`;
-  }
 
   const nombreSeguro = String(userName || "usuario").replace(
     /[&<>"']/g,
@@ -90,39 +134,48 @@ const generarImagenSrc = async (photo, userName) => {
     })[caracter]
   );
 
-  const metadata = await sharp(imagenOriginal).metadata();
+  const hash = createHash("sha256");
+  hash.update(imagenOriginal);
+  hash.update(photo.copyright ? "copyright:true" : "copyright:false");
+  hash.update(photo.copyright ? firma : "");
+  const clave = hash.digest("hex");
 
-  const ancho = metadata.width || 800;
-  const alto = metadata.height || 600;
+  return obtenerImagenCacheada(clave, async () => {
+    if (!photo.copyright) {
+      return `data:image/jpeg;base64,${imagenOriginal.toString("base64")}`;
+    }
 
-  const tamanioFuente = Math.max(18, Math.round(ancho * 0.035));
-  const margen = Math.round(tamanioFuente * 0.8);
+    const metadata = await sharp(imagenOriginal).metadata();
+    const ancho = metadata.width || 800;
+    const alto = metadata.height || 600;
 
-  const texto = firma;
+    const tamanioFuente = Math.max(18, Math.round(ancho * 0.035));
+    const margen = Math.round(tamanioFuente * 0.8);
 
-  const marcaSvg = Buffer.from(`
-    <svg width="${ancho}" height="${alto}" xmlns="http://www.w3.org/2000/svg">
-      <text
-        x="${ancho - margen}"
-        y="${alto - margen}"
-        text-anchor="end"
-        font-family="Arial, sans-serif"
-        font-size="${tamanioFuente}"
-        font-weight="bold"
-        fill="white"
-        stroke="rgba(0,0,0,0.75)"
-        stroke-width="${Math.max(2, Math.round(tamanioFuente * 0.12))}"
-        paint-order="stroke"
-      >${texto}</text>
-    </svg>
-  `);
+    const marcaSvg = Buffer.from(`
+      <svg width="${ancho}" height="${alto}" xmlns="http://www.w3.org/2000/svg">
+        <text
+          x="${ancho - margen}"
+          y="${alto - margen}"
+          text-anchor="end"
+          font-family="Arial, sans-serif"
+          font-size="${tamanioFuente}"
+          font-weight="bold"
+          fill="white"
+          stroke="rgba(0,0,0,0.75)"
+          stroke-width="${Math.max(2, Math.round(tamanioFuente * 0.12))}"
+          paint-order="stroke"
+        >${firma}</text>
+      </svg>
+    `);
 
-  const imagenConMarca = await sharp(imagenOriginal)
-    .composite([{ input: marcaSvg, gravity: "centre" }])
-    .jpeg({ quality: 90 })
-    .toBuffer();
+    const imagenConMarca = await sharp(imagenOriginal)
+      .composite([{ input: marcaSvg, gravity: "centre" }])
+      .jpeg({ quality: 90 })
+      .toBuffer();
 
-  return `data:image/jpeg;base64,${imagenConMarca.toString("base64")}`;
+    return `data:image/jpeg;base64,${imagenConMarca.toString("base64")}`;
+  });
 };
 
 // Crear publicación
@@ -281,7 +334,6 @@ export const postCrear = async (req, res) => {
     });
   }
 };
-
 // Mostrar una publicación
 export const show = async (req, res) => {
   const { id } = req.params;
@@ -319,6 +371,11 @@ export const show = async (req, res) => {
               model: Rating,
               as: "Ratings",
             },
+            {
+              model: Report,
+              as: "Reports",
+              attributes: ["idReport", "idPhoto", "idUser", "status"],
+            },
           ],
         },
         {
@@ -343,6 +400,7 @@ export const show = async (req, res) => {
       return res.status(404).send("Publicación no encontrada.");
     }
 
+    // Cualquier denuncia pendiente de una fotografía bloquea la publicación.
     const tieneDenunciaPendiente = await Report.findOne({
       where: {
         idPost: post.idPost,
@@ -358,17 +416,6 @@ export const show = async (req, res) => {
       !!esPropietario && post.active && !tieneDenunciaPendiente;
 
     let yaDenuncio = false;
-
-    if (req.session.user && !esPropietario) {
-      const denunciaExistente = await Report.findOne({
-        where: {
-          idPost: post.idPost,
-          idUser: req.session.user.idUser,
-        },
-      });
-
-      yaDenuncio = !!denunciaExistente;
-    }
 
     let yaManifestoInteres = false;
 
@@ -418,6 +465,7 @@ export const show = async (req, res) => {
       );
     }
 
+    // Preparar imágenes para la galería.
     postData.Photos = await Promise.all(
       postData.Photos.map(async (photo) => ({
         ...photo,
@@ -432,9 +480,32 @@ export const show = async (req, res) => {
       .map((photo) => photo.imageSrc)
       .filter((foto) => foto !== null);
 
+    // Identificadores de fotografías en el mismo orden que la galería.
+    const fotoIds = postData.Photos.map((photo) => photo.idPhoto);
+
+    // Determinar qué fotografías denunció el usuario actual.
+    const fotosDenunciadasArray = postData.Photos.map((photo) => {
+      if (!req.session.user || esPropietario) {
+        return false;
+      }
+
+      return (photo.Reports || []).some(
+        (report) =>
+          Number(report.idUser) === Number(req.session.user.idUser)
+      );
+    });
+
+    // Compatibilidad con la vista anterior.
+    yaDenuncio =
+      fotosDenunciadasArray.length > 0
+        ? fotosDenunciadasArray[0]
+        : false;
+
     return res.render("posts/show", {
       post: postData,
       fotos: JSON.stringify(fotos),
+      fotoIds: JSON.stringify(fotoIds),
+      fotosDenunciadas: JSON.stringify(fotosDenunciadasArray),
       puedeEditar,
       yaLoSigo,
       puedeSeguir,
@@ -552,7 +623,6 @@ export const index = async (req, res) => {
     });
   }
 };
-
 // Mostrar formulario de edición
 export const getEditar = async (req, res) => {
   try {

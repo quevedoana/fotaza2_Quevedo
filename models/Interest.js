@@ -1,6 +1,6 @@
-import { Model, DataTypes } from "sequelize";
-import sequelize from "../db/config.js"
 
+import { Model, DataTypes } from "sequelize";
+import sequelize from "../db/config.js";
 
 class Interest extends Model {}
 
@@ -10,23 +10,30 @@ Interest.init(
       type: DataTypes.INTEGER,
       allowNull: false,
       primaryKey: true,
-      unique:true,
+      unique: true,
       autoIncrement: true,
     },
     idPhoto: {
       type: DataTypes.INTEGER,
       allowNull: false,
     },
-    idUser:{
+    idUser: {
       type: DataTypes.INTEGER,
       allowNull: false,
-    }
+    },
   },
   {
-    sequelize, 
-    tableName: 'Interests',
-    createdAt: true,
-    deletedAt: false,
-  },
+    sequelize,
+    tableName: "Interests",
+    timestamps: true,
+    indexes: [
+      {
+        name: "interests_id_photo_id_user_unique",
+        unique: true,
+        fields: ["idPhoto", "idUser"],
+      },
+    ],
+  }
 );
+
 export default Interest;

@@ -6,7 +6,7 @@ block content
     div.flex.flex-wrap.justify-between.items-center.gap-4.mb-8
       div
         h1.text-white.text-3xl.font-bold Panel de moderación
-        p.text-gray-400.mt-2 Revisá las publicaciones denunciadas por la comunidad.
+        p.text-gray-400.mt-2 Revisá las fotografías denunciadas por la comunidad.
 
       div.flex.flex-wrap.items-center.gap-3
         div.bg-purple-900.text-purple-200.px-4.py-2.rounded-lg.text-sm.font-semibold
@@ -21,6 +21,7 @@ block content
       div.space-y-6
         each post in posts
           div.bg-gray-800.rounded-xl.overflow-hidden.shadow-lg.border.border-gray-700
+
             //- ENCABEZADO DE LA PUBLICACIÓN
             div.p-5.border-b.border-gray-700
               div.flex.flex-wrap.justify-between.items-center.gap-3
@@ -67,55 +68,93 @@ block content
                     class="hover:bg-gray-800 hover:text-indigo-300"
                   ) Ver perfil
 
-            //- DENUNCIAS INDIVIDUALES
-            div.p-5
-              div.flex.justify-between.items-center.mb-4
-                h3.text-white.font-semibold Denuncias pendientes
+            //- FOTOGRAFÍAS QUE ALCANZARON EL UMBRAL DE DENUNCIAS
+            div.p-5.space-y-6
+              each foto in post.Photos
+                div.bg-gray-900.border.border-gray-700.rounded-xl.overflow-hidden
 
-                span.text-gray-400.text-xs
-                  | #{post.Reports.filter(report => report.status === "pending").length} pendientes
+                  //- INFORMACIÓN DE LA FOTOGRAFÍA
+                  div.p-4.border-b.border-gray-700
+                    div.flex.flex-wrap.justify-between.items-center.gap-3
+                      div
+                        h3.text-white.font-semibold
+                          | Fotografía ##{foto.idPhoto}
 
-              div.space-y-3
-                each report in post.Reports
-                  if report.status === "pending"
-                    div.bg-gray-700.rounded-lg.p-4.border.border-gray-600
-                      div.flex.flex-wrap.justify-between.items-start.gap-3
-                        div.flex-1
-                          p.text-yellow-300.font-semibold.text-sm= report.reason
+                        p.text-gray-400.text-xs.mt-1
+                          | #{foto.Reports.length} denuncia(s) pendiente(s)
 
-                          if report.description
-                            p.text-gray-300.text-sm.mt-2= report.description
-                          else
-                            p.text-gray-500.text-xs.mt-2 Sin descripción adicional.
+                      div.bg-red-900.text-red-200.px-3.py-2.rounded-lg.text-xs.font-semibold
+                        | Requiere revisión
 
-                        span.text-gray-500.text-xs
-                          | #{new Date(report.createdAt).toLocaleDateString("es-AR")}
-
-                      div.flex.flex-wrap.justify-between.items-center.gap-3.mt-3.pt-3.border-t.border-gray-600
-                        div
-                          if report.Reporter
-                            a.text-indigo-300.text-sm(
-                              href=`/perfil/${report.Reporter.idUser}`
-                              class="hover:text-indigo-200"
-                            )
-                              | Denunciado por @#{report.Reporter.userName}
-                          else
-                            span.text-gray-400.text-sm Usuario desconocido
-
-                        form(
-                          action=`/moderacion/${post.idPost}/denuncias/${report.idReport}/desestimar`
-                          method="POST"
-                          onsubmit='return confirm("¿Querés desestimar solamente esta denuncia?")'
+                    if foto.imageSrc
+                      div.mt-4.bg-black.rounded-lg.p-3.flex.justify-center
+                        img.max-h-96.max-w-full.object-contain.rounded(
+                          src=foto.imageSrc
+                          alt='Fotografía denunciada'
                         )
-                          button.bg-gray-600.text-gray-200.font-semibold.px-4.py-2.rounded-lg.border.border-gray-500(
-                            type="submit"
-                            class="hover:bg-gray-500"
-                          ) Desestimar esta denuncia
 
-            //- ACCIÓN SOBRE TODA LA PUBLICACIÓN
+                    a.inline-flex.mt-3.text-indigo-400.text-sm(
+                      href=`/publicaciones/${post.idPost}`
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="hover:text-indigo-300"
+                    )
+                      | Ver publicación completa
+
+                  //- DENUNCIAS DE ESTA FOTOGRAFÍA
+                  div.p-4
+                    h4.text-white.font-semibold.text-sm.mb-3
+                      | Denuncias recibidas sobre esta fotografía
+
+                    div.space-y-3
+                      each report in foto.Reports
+                        if report.status === "pending"
+                          div.bg-gray-800.rounded-lg.p-4.border.border-gray-700
+                            div.flex.flex-wrap.justify-between.items-start.gap-3
+                              div.flex-1
+                                p.text-yellow-300.font-semibold.text-sm
+                                  | #{report.reason}
+
+                                if report.description
+                                  p.text-gray-300.text-sm.mt-2
+                                    | #{report.description}
+                                else
+                                  p.text-gray-500.text-xs.mt-2
+                                    | Sin descripción adicional.
+
+                              span.text-gray-500.text-xs
+                                | #{new Date(report.createdAt).toLocaleDateString("es-AR")}
+
+                            div.flex.flex-wrap.justify-between.items-center.gap-3.mt-3.pt-3.border-t.border-gray-700
+                              div
+                                if report.Reporter
+                                  a.text-indigo-300.text-sm(
+                                    href=`/perfil/${report.Reporter.idUser}`
+                                    class="hover:text-indigo-200"
+                                  )
+                                    | Denunciado por @#{report.Reporter.userName}
+                                else
+                                  span.text-gray-400.text-sm
+                                    | Usuario desconocido
+
+                              form(
+                                action=`/moderacion/${post.idPost}/denuncias/${report.idReport}/desestimar`
+                                method="POST"
+                                onsubmit='return confirm("¿Querés desestimar solamente esta denuncia?")'
+                              )
+                                button.bg-gray-600.text-gray-200.font-semibold.px-4.py-2.rounded-lg.border.border-gray-500.text-sm(
+                                  type="submit"
+                                  class="hover:bg-gray-500"
+                                )
+                                  | Desestimar denuncia
+
+            //- RESOLUCIÓN DE TODA LA PUBLICACIÓN
             div.p-5.bg-gray-900.border-t.border-gray-700
               p.text-gray-400.text-xs.mb-3.uppercase.font-semibold
                 | Resolución de la publicación
+
+              p.text-gray-400.text-sm.mb-4
+                | Si confirmás que corresponde darla de baja, se retirará la publicación completa, incluyendo todas sus fotografías.
 
               form(
                 action=`/moderacion/${post.idPost}/dar-de-baja`
@@ -125,11 +164,13 @@ block content
                 button.w-full.bg-red-700.text-white.font-semibold.px-4.py-3.rounded-lg(
                   type="submit"
                   class="hover:bg-red-600"
-                ) Dar de baja publicación
+                )
+                  | Dar de baja publicación
 
     else
       div.bg-gray-800.rounded-xl.border.border-gray-700.p-12.text-center
         h2.text-white.text-xl.font-semibold.mb-2
-          | No hay publicaciones pendientes
+          | No hay fotografías pendientes de revisión
+
         p.text-gray-400.text-sm
-          | Las publicaciones aparecerán aquí cuando reciban denuncias de cuatro usuarios diferentes.
+          | Las fotografías aparecerán aquí cuando reciban denuncias de cuatro usuarios diferentes.

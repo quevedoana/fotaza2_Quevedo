@@ -134,9 +134,7 @@ Post.belongsToMany(Collection, {
   as: "Collections",
 });
 
-// DENUNCIAS DE PUBLICACIONES
-
-// DENUNCIAS DE FOTOGRAFÍAS
+// DENUNCIAS POR FOTOGRAFÍA
 Photo.hasMany(Report, {
   foreignKey: "idPhoto",
   as: "Reports",
@@ -147,6 +145,7 @@ Report.belongsTo(Photo, {
   as: "Photo",
 });
 
+// RELACIÓN CON LA PUBLICACIÓN
 Post.hasMany(Report, {
   foreignKey: "idPost",
   as: "Reports",
@@ -157,6 +156,7 @@ Report.belongsTo(Post, {
   as: "Post",
 });
 
+// RELACIÓN CON EL USUARIO QUE DENUNCIA
 User.hasMany(Report, {
   foreignKey: "idUser",
   as: "Reports",
@@ -166,7 +166,6 @@ Report.belongsTo(User, {
   foreignKey: "idUser",
   as: "Reporter",
 });
-
 
 // NOTIFICACIONES
 User.hasMany(Notification, {

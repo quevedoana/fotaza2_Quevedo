@@ -1,3 +1,4 @@
+
 extends ../layout
 
 block content
@@ -447,54 +448,46 @@ block content
           p(class='text-gray-500 text-xs mt-6 pt-5 border-t border-gray-800')
             | Publicado el: #{new Date(post.createdAt).toLocaleDateString()}
 
-          //- DENUNCIAR PUBLICACIÓN
-          if currentUser && Number(currentUser.idUser) !== Number(post.idUser)
-            div(class='mt-8 bg-gray-800/60 border border-gray-700 rounded-2xl p-5')
-              if yaDenuncio
-                p.text-green-400.text-sm.font-medium
-                  | ✓ Ya denunciaste esta publicación.
-              else
-                h3.text-white.text-lg.font-semibold.mb-3
-                  | ¿Encontraste algo inapropiado?
-
-                details
-                  summary.text-red-400.cursor-pointer(class='hover:text-red-300')
-                    | Denunciar publicación
-
-                  form.mt-4(
-                    action='/publicaciones/' + post.idPost + '/denunciar'
-                    method='POST'
+          //- DENUNCIAR FOTOGRAFÍA SELECCIONADA
+          if currentUser && Number(currentUser.idUser) !== Number(post.idUser) && post.Photos && post.Photos.length > 0
+            div#seccionDenuncia(class='mt-8 bg-gray-800/60 border border-gray-700 rounded-2xl p-5')
+              h3.text-white.text-lg.font-semibold.mb-2
+                | ¿Encontraste algo inapropiado en esta imagen?
+              p#estadoDenuncia.text-green-400.text-sm.font-medium.hidden
+                | ✓ Ya denunciaste esta fotografía.
+              details#detallesDenuncia
+                summary.text-red-400.cursor-pointer(class='hover:text-red-300')
+                  | Denunciar fotografía seleccionada
+                form#formDenuncia.mt-4(
+                  action='/publicaciones/' + post.idPost + '/fotos/' + post.Photos[0].idPhoto + '/denunciar'
+                  method='POST'
+                )
+                  label.block.text-gray-300.text-sm.mb-2(for='reason')
+                    | Motivo de la denuncia
+                  select#reason.w-full.bg-gray-800.text-white.rounded.px-3.py-2.mb-3(
+                    name='reason'
+                    required
                   )
-                    label.block.text-gray-300.text-sm.mb-2(for='reason')
-                      | Motivo de la denuncia
-
-                    select#reason.w-full.bg-gray-800.text-white.rounded.px-3.py-2.mb-3(
-                      name='reason'
-                      required
-                    )
-                      option(value='') Seleccioná un motivo
-                      option(value='Contenido inapropiado') Contenido inapropiado
-                      option(value='Acoso o violencia') Acoso o violencia
-                      option(value='Spam o publicidad') Spam o publicidad
-                      option(value='Suplantación de identidad') Suplantación de identidad
-                      option(value='Otro') Otro
-
-                    label.block.text-gray-300.text-sm.mb-2(for='description')
-                      | Descripción adicional (opcional)
-
-                    textarea#description.w-full.bg-gray-800.text-white.rounded.px-3.py-2(
-                      name='description'
-                      rows='3'
-                      maxlength='1000'
-                      placeholder='Contanos por qué querés denunciar esta publicación...'
-                    )
-
-                    button.mt-3.bg-red-700.text-white.rounded.px-4.py-2(
-                      type='submit'
-                      onclick='return confirm("¿Estás seguro de que querés denunciar esta publicación?")'
-                      class='hover:bg-red-600'
-                    )
-                      | Enviar denuncia
+                    option(value='') Seleccioná un motivo
+                    option(value='Contenido inapropiado') Contenido inapropiado
+                    option(value='Acoso o violencia') Acoso o violencia
+                    option(value='Spam o publicidad') Spam o publicidad
+                    option(value='Suplantación de identidad') Suplantación de identidad
+                    option(value='Otro') Otro
+                  label.block.text-gray-300.text-sm.mb-2(for='description')
+                    | Descripción adicional (opcional)
+                  textarea#description.w-full.bg-gray-800.text-white.rounded.px-3.py-2(
+                    name='description'
+                    rows='3'
+                    maxlength='1000'
+                    placeholder='Contanos por qué querés denunciar esta fotografía...'
+                  )
+                  button.mt-3.bg-red-700.text-white.rounded.px-4.py-2(
+                    type='submit'
+                    onclick='return confirm("¿Estás seguro de que querés denunciar esta fotografía?")'
+                    class='hover:bg-red-600'
+                  )
+                    | Enviar denuncia
 
           //- ACCIONES DEL AUTOR
           if currentUser && Number(currentUser.idUser) === Number(post.idUser)
@@ -556,7 +549,30 @@ block content
   //- SCRIPTS
   script.
     var fotos = !{fotos};
+    var fotoIds = !{fotoIds};
+    var fotosDenunciadas = !{fotosDenunciadas};
     var actual = 0;
+
+    function actualizarDenuncia() {
+      var formDenuncia = document.getElementById('formDenuncia');
+      var detallesDenuncia = document.getElementById('detallesDenuncia');
+      var estadoDenuncia = document.getElementById('estadoDenuncia');
+
+      if (!formDenuncia || !fotoIds || !fotoIds[actual]) return;
+
+      formDenuncia.action =
+        '/publicaciones/' + #{post.idPost} + '/fotos/' + fotoIds[actual] + '/denunciar';
+
+      var yaDenuncioEstaFoto = Boolean(fotosDenunciadas && fotosDenunciadas[actual]);
+
+      if (yaDenuncioEstaFoto) {
+        estadoDenuncia.classList.remove('hidden');
+        detallesDenuncia.classList.add('hidden');
+      } else {
+        estadoDenuncia.classList.add('hidden');
+        detallesDenuncia.classList.remove('hidden');
+      }
+    }
 
     function anterior() {
       actual = actual - 1;
@@ -564,6 +580,7 @@ block content
 
       document.getElementById('fotoActual').src = fotos[actual];
       document.getElementById('indice').innerHTML = actual + 1;
+      actualizarDenuncia();
     }
 
     function siguiente() {
@@ -572,7 +589,10 @@ block content
 
       document.getElementById('fotoActual').src = fotos[actual];
       document.getElementById('indice').innerHTML = actual + 1;
+      actualizarDenuncia();
     }
+
+    actualizarDenuncia();
 
     var prevBtn = document.getElementById('prev');
     var nextBtn = document.getElementById('next');
