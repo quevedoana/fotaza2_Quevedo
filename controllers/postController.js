@@ -63,7 +63,6 @@ let cacheImagenesBytes = 0;
 const obtenerImagenCacheada = async (clave, generar) => {
   if (cacheImagenes.has(clave)) {
     const entrada = cacheImagenes.get(clave);
-    // Actualizar el orden de uso para mantener una caché LRU.
     cacheImagenes.delete(clave);
     cacheImagenes.set(clave, entrada);
     return entrada.promesa;
@@ -480,10 +479,8 @@ export const show = async (req, res) => {
       .map((photo) => photo.imageSrc)
       .filter((foto) => foto !== null);
 
-    // Identificadores de fotografías en el mismo orden que la galería.
     const fotoIds = postData.Photos.map((photo) => photo.idPhoto);
 
-    // Determinar qué fotografías denunció el usuario actual.
     const fotosDenunciadasArray = postData.Photos.map((photo) => {
       if (!req.session.user || esPropietario) {
         return false;
@@ -495,7 +492,7 @@ export const show = async (req, res) => {
       );
     });
 
-    // Compatibilidad con la vista anterior.
+
     yaDenuncio =
       fotosDenunciadasArray.length > 0
         ? fotosDenunciadasArray[0]

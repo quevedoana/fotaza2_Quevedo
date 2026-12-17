@@ -192,7 +192,7 @@ export const eliminarDenunciado = async (req, res) => {
       return res.redirect(`/publicaciones/${idPost}`);
     }
 
-    // Solamente el autor de la publicación puede eliminarlo.
+  
     if (Number(comment.Photo.Post.idUser) !== idUser) {
       return res
         .status(403)

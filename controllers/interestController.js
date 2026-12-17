@@ -30,7 +30,6 @@ export const registrarInteres = async (req, res) => {
 
     const idAutor = photo.Post.idUser;
 
-    // No permitir que el autor se interese en su propia publicación
     if (Number(idUser) === Number(idAutor)) {
       return res.status(403).send(
         "No podés mostrar interés en tu propia publicación."

@@ -207,7 +207,7 @@ const obtenerPublicacionesActivas = async (
   });
 };
 
-// HOME: publicaciones mejor valoradas primero.
+
 export const index = async (req, res) => {
   try {
     const esUsuarioRegistrado = !!req.session.user;
@@ -272,7 +272,6 @@ export const index = async (req, res) => {
   }
 };
 
-// MI FEED: publicaciones propias y de las personas que sigue el usuario.
 export const feed = async (req, res) => {
   try {
     if (!req.session.user) {
@@ -327,7 +326,7 @@ export const feed = async (req, res) => {
   }
 };
 
-// DESCUBRIR: todas las publicaciones activas, más recientes primero.
+
 export const descubrir = async (req, res) => {
   try {
     const esUsuarioRegistrado = !!req.session.user;

@@ -47,11 +47,18 @@ block content
                 div.space-y-2
                   each publicacion in usuario.Posts
                     div.bg-gray-900.rounded-lg.p-3
-                      p.text-white.text-sm.font-medium
-                        | #{publicacion.title || "Publicación sin título"}
+                      div.flex.flex-wrap.justify-between.items-center.gap-3
+                        div.flex-1
+                          p.text-white.text-sm.font-medium
+                            | #{publicacion.title || "Publicación sin título"}
 
-                      p.text-gray-500.text-xs.mt-1
-                        | Fecha: #{new Date(publicacion.createdAt).toLocaleDateString("es-AR")}
+                          p.text-gray-500.text-xs.mt-1
+                            | Fecha: #{new Date(publicacion.createdAt).toLocaleDateString("es-AR")}
+
+                        a(
+                          href=`/publicaciones/${publicacion.idPost}`
+                          class="bg-blue-700 hover:bg-blue-600 text-white px-3 py-2 rounded-lg text-xs font-semibold"
+                        ) Ver publicación
 
             div.flex.justify-end.mt-5
               form(
